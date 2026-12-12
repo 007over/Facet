@@ -199,6 +199,7 @@
 "Status bar restored. Refreshing SpringBoard now." = "狀態列已還原，正在重新整理 SpringBoard。";
 "Enable at least one status bar override before applying." = "請先開啟至少一項狀態列覆蓋再點套用。";
 "Status bar overrides written. Refresh SpringBoard to apply. When restoring later, reboot immediately without respringing." = "狀態列覆蓋已寫入，重新整理 SpringBoard 生效。之後還原時請立刻重新開機，不要重新整理 SpringBoard。";
+"Original status bar restored. Restart your device without refreshing SpringBoard." = "已還原原始狀態列。請直接重新啟動裝置，不要重新整理 SpringBoard。";
 "Status bar archive removed. Reboot your device immediately without respringing — respringing causes SpringBoard to write the old override back from systemstatusd." = "已刪除狀態列覆蓋歸檔。請立刻重新開機，切勿重新整理 SpringBoard——重新整理會讓 SpringBoard 把 systemstatusd 記憶體裡的舊覆蓋重新寫回磁碟。";
 "Changes written directly to disk. Reboot your device immediately without respringing — cfprefsd ignores disk writes on respring and may overwrite them." = "修改已直接寫入磁碟。請立刻重新開機，不要重新整理 SpringBoard——重新整理不會重載 cfprefsd，還可能把磁碟改動覆蓋回去。";
 "Changes written. Refresh SpringBoard to apply them." = "修改已寫入，重新整理 SpringBoard 生效。";
