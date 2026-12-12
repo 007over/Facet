@@ -210,8 +210,13 @@ final class StatusBarStore {
         do {
             let archive = try Hotd0g.readOptional(archiveFile)
             if let archive {
-                let names = StatusBarArchive.carrierNames(from: archive)
-                lines.append("StatusBarOverrides.archive: \(archive.count)B carrier=\(names?.primary ?? "-")/\(names?.secondary ?? "-")")
+                let summary: String
+                if let names = StatusBarArchive.carrierNames(from: archive) {
+                    summary = "carrier=\(names.primary ?? "-")/\(names.secondary ?? "-")"
+                } else {
+                    summary = "carrier decode failed"
+                }
+                lines.append("StatusBarOverrides.archive: \(archive.count)B \(summary)")
             } else {
                 lines.append("StatusBarOverrides.archive: absent")
             }
