@@ -2,6 +2,13 @@
 
 English | [简体中文](CHANGELOG_ZH-CN.md)
 
+## [0.1.3] - 2026-12-12
+
+### Fixed
+
+- **Status Bar**: decode binary `StatusBarOverrides.archive` carrier names in diagnostics and allow reapplying saved carrier overrides after upgrading (#2).
+- **Wallet Card Face**: keep the crop centered on the same point when resizing the preview window and constrain the busy overlay width (#1).
+
 ## [0.1.2] - 2026-12-12
 
 ### Fixed
