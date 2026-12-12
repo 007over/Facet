@@ -77,14 +77,12 @@ struct StatusBarTool: View {
             }
 
             Section {
-                if model.hasBackup {
-                    Button(role: .destructive) {
-                        Task { await model.restoreOriginal() }
-                    } label: {
-                        Label(L("Restore original status bar"), systemImage: "arrow.uturn.backward")
-                    }
-                    .disabled(model.busy)
+                Button(role: .destructive) {
+                    Task { await model.restoreOriginal() }
+                } label: {
+                    Label(L("Restore original status bar"), systemImage: "arrow.uturn.backward")
                 }
+                .disabled(model.busy)
             }
         }
         .navigationTitle(L("Status Bar"))

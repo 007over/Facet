@@ -8,7 +8,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
-    @AppStorage("Facet.acceptedWelcome.v1") private var acceptedWelcome = false
+    @AppStorage("Facet.acceptedWelcome.v2") private var acceptedWelcome = false
     @State private var tab = 0
 
     var body: some View {

@@ -40,10 +40,10 @@ struct WelcomeView: View {
                 }
 
                 Section(L("Before you start")) {
-                    Text(L("Every change backs up the original file first, and can be restored from the Backups tab."))
+                    Text(L("Back up your device before making changes. Modifying system files carries a risk of SpringBoard crashes, Recovery Mode, or data loss."))
                     Text(L("Some changes only take effect after you force-quit the affected app or restart the device."))
-                    Text(L("These are unofficial changes to system files. Use only a device you own, and accept the risk yourself."))
-                    Text(L("This software is provided without warranty, under the GNU GPL v3."))
+                    Text(L("These are unofficial changes to system files. Use only on a device you own, and you assume all risk. The developer is not responsible for bootloops or data loss."))
+                    Text(L("This software is provided as-is without warranty, under the GNU GPL v3."))
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }

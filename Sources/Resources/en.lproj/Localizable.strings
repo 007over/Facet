@@ -250,3 +250,6 @@
 "Hide Alarm" = "Hide Alarm";
 "Hide Silent Bell" = "Hide Silent Bell";
 "Hide Focus" = "Hide Focus";
+"Back up your device before making changes. Modifying system files carries a risk of SpringBoard crashes, Recovery Mode, or data loss." = "Back up your device before making changes. Modifying system files carries a risk of SpringBoard crashes, Recovery Mode, or data loss.";
+"These are unofficial changes to system files. Use only on a device you own, and you assume all risk. The developer is not responsible for bootloops or data loss." = "These are unofficial changes to system files. Use only on a device you own, and you assume all risk. The developer is not responsible for bootloops or data loss.";
+"This software is provided as-is without warranty, under the GNU GPL v3." = "This software is provided as-is without warranty, under the GNU GPL v3.";

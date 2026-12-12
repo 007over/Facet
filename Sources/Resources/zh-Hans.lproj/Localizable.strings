@@ -250,3 +250,6 @@
 "Hide Alarm" = "隐藏闹钟图标";
 "Hide Silent Bell" = "隐藏静音铃铛";
 "Hide Focus" = "隐藏专注模式";
+"Back up your device before making changes. Modifying system files carries a risk of SpringBoard crashes, Recovery Mode, or data loss." = "操作前请先备份设备。修改系统文件存在 SpringBoard 崩溃、进入恢复模式或数据丢失的风险。";
+"These are unofficial changes to system files. Use only on a device you own, and you assume all risk. The developer is not responsible for bootloops or data loss." = "这些是对系统文件的非官方修改，请仅在自己的设备上使用并自行承担全部风险。开发者不对白苹果、恢复模式或数据丢失负责。";
+"This software is provided as-is without warranty, under the GNU GPL v3." = "本软件按原样以 GNU GPL v3 发布，不提供任何形式的担保。";
