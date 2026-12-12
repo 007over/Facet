@@ -89,7 +89,7 @@ enum StatusBarArchive {
                 ("badgeString", .uid(0)),
                 ("callForwardingEnabled", .bool(false)),
                 ("crossfadeString", textRef),
-                ("displayRawValue", .bool(false)),
+                ("displayRawValue", .int(0)),
                 ("displayValue", .int(clamped)),
                 ("enabled", .bool(true)),
                 ("isBootstrapCellular", .bool(false)),
@@ -124,8 +124,8 @@ enum StatusBarArchive {
                 ("capacity", .int(clamped)),
                 ("detailString", .uid(0)),
                 ("enabled", .bool(true)),
-                ("prominentlyShowsDetailString", .bool(false)),
-                ("saverModeActive", .bool(false)),
+                ("prominentlyShowsDetailString", .int(0)),
+                ("saverModeActive", .int(0)),
                 ("state", .int(0)),
                 ("$class", classUID("STStatusBarDataBatteryEntry", batteryChain)),
             ]
@@ -135,7 +135,7 @@ enum StatusBarArchive {
         func addWifi(_ bars: Int) -> Int {
             let clamped = max(0, min(3, bars))
             let pairs: [(String, BPValue)] = [
-                ("displayRawValue", .bool(false)),
+                ("displayRawValue", .int(0)),
                 ("displayValue", .int(clamped)),
                 ("enabled", .bool(true)),
                 ("lowDataModeActive", .bool(false)),
