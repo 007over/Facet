@@ -242,3 +242,10 @@
 "Custom icon applied. Refresh SpringBoard to see it on your Home Screen." = "Custom icon applied. Refresh SpringBoard to see it on your Home Screen.";
 "Original app icon restored. Refresh SpringBoard to apply." = "Original app icon restored. Refresh SpringBoard to apply.";
 "All custom icons removed and original layout restored. Refresh SpringBoard to apply." = "All custom icons removed and original layout restored. Refresh SpringBoard to apply.";
+"Hide Icons" = "Hide Icons";
+"Hide VPN" = "Hide VPN";
+"Hide Location" = "Hide Location";
+"Hide Rotation Lock" = "Hide Rotation Lock";
+"Hide Alarm" = "Hide Alarm";
+"Hide Silent Bell" = "Hide Silent Bell";
+"Hide Focus" = "Hide Focus";

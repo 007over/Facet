@@ -242,3 +242,10 @@
 "Custom icon applied. Refresh SpringBoard to see it on your Home Screen." = "自訂圖示已寫入，重新整理 SpringBoard 後在主畫面生效。";
 "Original app icon restored. Refresh SpringBoard to apply." = "已還原原 App 圖示，重新整理 SpringBoard 生效。";
 "All custom icons removed and original layout restored. Refresh SpringBoard to apply." = "已清除全部自訂圖示並恢復原始主畫面版面，重新整理 SpringBoard 生效。";
+"Hide Icons" = "隱藏圖示";
+"Hide VPN" = "隱藏 VPN 圖示";
+"Hide Location" = "隱藏定位箭頭";
+"Hide Rotation Lock" = "隱藏方向鎖定";
+"Hide Alarm" = "隱藏鬧鐘圖示";
+"Hide Silent Bell" = "隱藏靜音鈴鐺";
+"Hide Focus" = "隱藏專注模式";

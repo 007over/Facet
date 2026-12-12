@@ -65,6 +65,17 @@ struct StatusBarTool: View {
                 }
             }
 
+            if model.usesArchive {
+                Section(L("Hide Icons")) {
+                    Toggle(L("Hide VPN"), isOn: $model.config.hideVPN)
+                    Toggle(L("Hide Location"), isOn: $model.config.hideLocation)
+                    Toggle(L("Hide Rotation Lock"), isOn: $model.config.hideRotationLock)
+                    Toggle(L("Hide Alarm"), isOn: $model.config.hideAlarm)
+                    Toggle(L("Hide Silent Bell"), isOn: $model.config.hideRingerSilence)
+                    Toggle(L("Hide Focus"), isOn: $model.config.hideQuietMode)
+                }
+            }
+
             Section {
                 if model.hasBackup {
                     Button(role: .destructive) {

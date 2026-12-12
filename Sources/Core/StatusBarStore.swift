@@ -41,11 +41,60 @@ struct StatusBarConfig: Equatable, Codable {
     var wifiBars = 3
     var breadcrumbOn = false
     var breadcrumb = ""
+    var hideVPN = false
+    var hideLocation = false
+    var hideRotationLock = false
+    var hideAlarm = false
+    var hideRingerSilence = false
+    var hideQuietMode = false
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        carrierOn = try c.decodeIfPresent(Bool.self, forKey: .carrierOn) ?? false
+        carrier = try c.decodeIfPresent(String.self, forKey: .carrier) ?? ""
+        secondaryCarrierOn = try c.decodeIfPresent(Bool.self, forKey: .secondaryCarrierOn) ?? false
+        secondaryCarrier = try c.decodeIfPresent(String.self, forKey: .secondaryCarrier) ?? ""
+        timeOn = try c.decodeIfPresent(Bool.self, forKey: .timeOn) ?? false
+        time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
+        batteryOn = try c.decodeIfPresent(Bool.self, forKey: .batteryOn) ?? false
+        battery = try c.decodeIfPresent(Int.self, forKey: .battery) ?? 100
+        gsmOn = try c.decodeIfPresent(Bool.self, forKey: .gsmOn) ?? false
+        gsmBars = try c.decodeIfPresent(Int.self, forKey: .gsmBars) ?? 4
+        secondaryGsmOn = try c.decodeIfPresent(Bool.self, forKey: .secondaryGsmOn) ?? false
+        secondaryGsmBars = try c.decodeIfPresent(Int.self, forKey: .secondaryGsmBars) ?? 4
+        wifiOn = try c.decodeIfPresent(Bool.self, forKey: .wifiOn) ?? false
+        wifiBars = try c.decodeIfPresent(Int.self, forKey: .wifiBars) ?? 3
+        breadcrumbOn = try c.decodeIfPresent(Bool.self, forKey: .breadcrumbOn) ?? false
+        breadcrumb = try c.decodeIfPresent(String.self, forKey: .breadcrumb) ?? ""
+        hideVPN = try c.decodeIfPresent(Bool.self, forKey: .hideVPN) ?? false
+        hideLocation = try c.decodeIfPresent(Bool.self, forKey: .hideLocation) ?? false
+        hideRotationLock = try c.decodeIfPresent(Bool.self, forKey: .hideRotationLock) ?? false
+        hideAlarm = try c.decodeIfPresent(Bool.self, forKey: .hideAlarm) ?? false
+        hideRingerSilence = try c.decodeIfPresent(Bool.self, forKey: .hideRingerSilence) ?? false
+        hideQuietMode = try c.decodeIfPresent(Bool.self, forKey: .hideQuietMode) ?? false
+    }
 
     var isEmpty: Bool { self == StatusBarConfig() }
 
+    var hasHiddenIcons: Bool {
+        hideVPN || hideLocation || hideRotationLock || hideAlarm || hideRingerSilence || hideQuietMode
+    }
+
     var hasCarrierName: Bool {
         (carrierOn && !carrier.isEmpty) || (secondaryCarrierOn && !secondaryCarrier.isEmpty)
+    }
+
+    var hasAnyArchiveOverride: Bool {
+        hasCarrierName
+            || (timeOn && !time.isEmpty)
+            || batteryOn
+            || gsmOn
+            || secondaryGsmOn
+            || wifiOn
+            || (breadcrumbOn && !breadcrumb.isEmpty)
+            || hasHiddenIcons
     }
 
     func toNative() -> FacetStatusBarConfig {
@@ -139,14 +188,7 @@ final class StatusBarStore {
         try backupOriginalIfNeeded(log)
 
         if usesArchive {
-            let hasAny = config.hasCarrierName
-                || (config.timeOn && !config.time.isEmpty)
-                || config.batteryOn
-                || config.gsmOn
-                || config.secondaryGsmOn
-                || config.wifiOn
-                || (config.breadcrumbOn && !config.breadcrumb.isEmpty)
-            guard hasAny else {
+            guard config.hasAnyArchiveOverride else {
                 throw StatusBarStoreError.io(L("Enable at least one status bar override before applying."))
             }
             guard let data = StatusBarArchive.data(from: config) else {

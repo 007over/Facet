@@ -48,6 +48,11 @@ enum StatusBarArchive {
         "NSObject",
     ]
 
+    private static let entryChain = [
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
     private static func classDef(_ name: String, _ chain: [String]) -> BPValue {
         .dict([
             ("$classname", .string(name)),
@@ -148,6 +153,14 @@ enum StatusBarArchive {
             return add(.dict(pairs))
         }
 
+        func addDisabledEntry() -> Int {
+            let pairs: [(String, BPValue)] = [
+                ("enabled", .bool(false)),
+                ("$class", classUID("STStatusBarDataEntry", entryChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
         if (config.carrierOn && !config.carrier.isEmpty) || config.gsmOn {
             let name = config.carrierOn ? config.carrier : nil
             let bars = config.gsmOn ? config.gsmBars : nil
@@ -171,6 +184,24 @@ enum StatusBarArchive {
         }
         if config.breadcrumbOn && !config.breadcrumb.isEmpty {
             dataPairs.append(("backNavigationEntry", .uid(addStringEntry(config.breadcrumb))))
+        }
+        if config.hideVPN {
+            dataPairs.append(("vpnEntry", .uid(addDisabledEntry())))
+        }
+        if config.hideLocation {
+            dataPairs.append(("locationEntry", .uid(addDisabledEntry())))
+        }
+        if config.hideRotationLock {
+            dataPairs.append(("rotationLockEntry", .uid(addDisabledEntry())))
+        }
+        if config.hideAlarm {
+            dataPairs.append(("alarmEntry", .uid(addDisabledEntry())))
+        }
+        if config.hideRingerSilence {
+            dataPairs.append(("ringerSilenceEntry", .uid(addDisabledEntry())))
+        }
+        if config.hideQuietMode {
+            dataPairs.append(("quietModeEntry", .uid(addDisabledEntry())))
         }
 
         dataPairs.append(("$class", classUID("STStatusBarData", ["STStatusBarData", "NSObject"])))
