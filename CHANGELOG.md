@@ -2,6 +2,12 @@
 
 English | [简体中文](CHANGELOG_ZH-CN.md)
 
+## [0.1.1] - 2026-12-12
+
+### Added
+
+- **Custom App Icons**: replace Home Screen app icons with square drag & pinch-to-zoom crop, automatic in-place hiding of original icons, and single or full layout restore.
+
 ## [0.1.0] - 2026-12-12
 
 Initial public release of **Facet**.
