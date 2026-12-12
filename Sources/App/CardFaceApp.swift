@@ -11,6 +11,7 @@ struct FacetApp: App {
     @StateObject private var springboard = SpringBoardModel()
     @StateObject private var statusBar = StatusBarModel()
     @StateObject private var tones = ToneModel()
+    @StateObject private var iconTheme = IconThemeModel()
 
     var body: some Scene {
         WindowGroup {
@@ -19,6 +20,7 @@ struct FacetApp: App {
                 .environmentObject(springboard)
                 .environmentObject(statusBar)
                 .environmentObject(tones)
+                .environmentObject(iconTheme)
         }
     }
 }

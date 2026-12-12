@@ -1,0 +1,597 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+//  IconThemeStore.swift
+//  Custom app icons via WebClips (`ApplicationBundleIdentifier`) + automatic
+//  in-place swap in SpringBoard's `IconState.plist` so the original app icon
+//  moves to the App Library automatically on NeoSpring respring.
+//
+
+import Foundation
+import UIKit
+import Darwin
+
+enum IconThemeError: LocalizedError {
+    case invalidInput(String)
+    case io(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidInput(let s): return s
+        case .io(let s): return L("Read/write failed: ") + s
+        }
+    }
+}
+
+struct HomeScreenApp: Identifiable, Hashable {
+    let bundleID: String
+    let displayName: String
+
+    var id: String { bundleID }
+}
+
+struct ThemedIconRecord: Identifiable, Codable, Equatable {
+    let id: UUID
+    let bundleID: String
+    let webclipID: String
+    let title: String
+    let hideOriginal: Bool
+    let createdAt: Date
+}
+
+final class IconThemeStore {
+    static let shared = IconThemeStore()
+
+    private let fm = FileManager.default
+    private let libraryRoot = "/private/var/mobile/Library"
+    private let webClipsDir = "/private/var/mobile/Library/WebClips"
+    private let iconStatePath = "/private/var/mobile/Library/SpringBoard/IconState.plist"
+    private let desiredIconStatePath = "/private/var/mobile/Library/SpringBoard/DesiredIconState.plist"
+
+    private var baseDir: URL {
+        fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Facet/IconTheme", isDirectory: true)
+    }
+
+    private var backupsDir: URL {
+        baseDir.appendingPathComponent("Backups", isDirectory: true)
+    }
+
+    private var thumbnailsDir: URL {
+        baseDir.appendingPathComponent("Thumbnails", isDirectory: true)
+    }
+
+    private var recordsURL: URL {
+        baseDir.appendingPathComponent("records.json")
+    }
+
+    private var iconStateBackupURL: URL {
+        backupsDir.appendingPathComponent("IconState.plist")
+    }
+
+    private var desiredIconStateBackupURL: URL {
+        backupsDir.appendingPathComponent("DesiredIconState.plist")
+    }
+
+    var hasLayoutBackup: Bool {
+        fm.fileExists(atPath: iconStateBackupURL.path)
+    }
+
+    // MARK: - Records & Thumbnails
+
+    func loadRecords() -> [ThemedIconRecord] {
+        guard let data = try? Data(contentsOf: recordsURL),
+              let list = try? JSONDecoder().decode([ThemedIconRecord].self, from: data) else {
+            return []
+        }
+        return list.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    private func saveRecords(_ records: [ThemedIconRecord]) throws {
+        try fm.createDirectory(at: baseDir, withIntermediateDirectories: true)
+        let data = try JSONEncoder().encode(records)
+        try data.write(to: recordsURL, options: .atomic)
+    }
+
+    func thumbnailData(for record: ThemedIconRecord) -> Data? {
+        let url = thumbnailsDir.appendingPathComponent("\(record.webclipID).png")
+        return try? Data(contentsOf: url)
+    }
+
+    private func saveThumbnail(_ pngData: Data, webclipID: String) {
+        try? fm.createDirectory(at: thumbnailsDir, withIntermediateDirectories: true)
+        let url = thumbnailsDir.appendingPathComponent("\(webclipID).png")
+        try? pngData.write(to: url, options: .atomic)
+    }
+
+    private func removeThumbnail(webclipID: String) {
+        let url = thumbnailsDir.appendingPathComponent("\(webclipID).png")
+        try? fm.removeItem(at: url)
+    }
+
+    // MARK: - Scan Home Screen Apps from IconState.plist
+
+    func scanHomeScreenApps() throws -> [HomeScreenApp] {
+        try Hotd0g.grant(libraryRoot)
+        guard let data = fm.contents(atPath: iconStatePath),
+              let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let dict = obj as? [String: Any] else {
+            throw IconThemeError.io("IconState.plist could not be read")
+        }
+        var found: [String] = []
+        var seen = Set<String>()
+
+        func collect(_ value: Any?) {
+            if let str = value as? String {
+                // Skip WebClip 32-hex IDs; keep standard reverse-DNS bundle IDs.
+                if str.contains("."), seen.insert(str).inserted {
+                    found.append(str)
+                }
+            } else if let arr = value as? [Any] {
+                for item in arr { collect(item) }
+            } else if let d = value as? [String: Any] {
+                if let sub = d["iconLists"] { collect(sub) }
+            }
+        }
+
+        collect(dict["buttonBar"])
+        collect(dict["iconLists"])
+
+        return found.map { id in
+            HomeScreenApp(bundleID: id, displayName: Self.friendlyName(for: id))
+        }
+    }
+
+    // MARK: - Apply Custom Icon
+
+    func apply(bundleID: String, title: String, iconPNG: Data, hideOriginal: Bool,
+               log: (String) -> Void) throws -> ThemedIconRecord {
+        let cleanID = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleanTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleanID.isEmpty, cleanID.contains(".") else {
+            throw IconThemeError.invalidInput(L("Enter a valid Bundle ID (for example com.tencent.xin)."))
+        }
+        guard !cleanTitle.isEmpty else {
+            throw IconThemeError.invalidInput(L("Enter a display name for the icon."))
+        }
+
+        try Hotd0g.grant(libraryRoot)
+        try backupIconStateIfNeeded(log)
+
+        // Reuse existing webclip if this bundleID was already themed.
+        var records = loadRecords()
+        let existingIndex = records.firstIndex { $0.bundleID == cleanID }
+        let webclipID = existingIndex.map { records[$0].webclipID }
+            ?? UUID().uuidString.replacingOccurrences(of: "-", with: "")
+
+        // 1. Create /private/var/mobile/Library/WebClips/<webclipID>.webclip
+        try ensureDirectory(webClipsDir)
+        let clipDir = "\(webClipsDir)/\(webclipID).webclip"
+        try ensureDirectory(clipDir)
+
+        // 2. Write icon.png
+        let iconPath = "\(clipDir)/icon.png"
+        try writeRawFile(iconPath, data: iconPNG)
+        log("wrote \(webclipID).webclip/icon.png (\(iconPNG.count)B)")
+
+        // 3. Write Info.plist with ApplicationBundleIdentifier (direct app launch, no Safari)
+        let info: [String: Any] = [
+            "ApplicationBundleIdentifier": cleanID,
+            "Title": cleanTitle,
+            "FullScreen": true,
+            "ClassicMode": false,
+            "IconIsPrecomposed": true,
+            "IconIsScreenShotBased": false,
+            "RemovalDisallowed": false,
+            "URL": "https://facet.local",
+        ]
+        guard let infoData = try? PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0) else {
+            throw IconThemeError.io("could not encode WebClip Info.plist")
+        }
+        try writeRawFile("\(clipDir)/Info.plist", data: infoData)
+        log("wrote \(webclipID).webclip/Info.plist → \(cleanID)")
+
+        // 4. Update IconState.plist (+ DesiredIconState.plist if present)
+        if hideOriginal {
+            let swapped = try swapInIconState(from: cleanID, to: webclipID, appendIfMissing: true, log: log)
+            log(swapped ? "replaced \(cleanID) in place with \(webclipID)" : "added \(webclipID) to home screen")
+        } else {
+            _ = try appendToIconStateIfAbsent(webclipID, log: log)
+            log("added \(webclipID) to home screen (kept original)")
+        }
+
+        let record = ThemedIconRecord(
+            id: existingIndex.map { records[$0].id } ?? UUID(),
+            bundleID: cleanID,
+            webclipID: webclipID,
+            title: cleanTitle,
+            hideOriginal: hideOriginal,
+            createdAt: Date()
+        )
+        if let idx = existingIndex {
+            records[idx] = record
+        } else {
+            records.insert(record, at: 0)
+        }
+        try saveRecords(records)
+        saveThumbnail(iconPNG, webclipID: webclipID)
+        return record
+    }
+
+    // MARK: - Restore Single / All
+
+    func restore(_ record: ThemedIconRecord, log: (String) -> Void) throws {
+        try Hotd0g.grant(libraryRoot)
+        let clipDir = "\(webClipsDir)/\(record.webclipID).webclip"
+        removeWebClipDirectory(clipDir)
+        log("removed \(record.webclipID).webclip")
+
+        if record.hideOriginal {
+            _ = try swapInIconState(from: record.webclipID, to: record.bundleID, appendIfMissing: false, log: log)
+            log("restored \(record.bundleID) in IconState.plist")
+        } else {
+            try removeFromIconState(record.webclipID, log: log)
+            log("removed \(record.webclipID) from IconState.plist")
+        }
+
+        var records = loadRecords()
+        records.removeAll { $0.id == record.id }
+        try saveRecords(records)
+        removeThumbnail(webclipID: record.webclipID)
+    }
+
+    func restoreAll(log: (String) -> Void) throws {
+        try Hotd0g.grant(libraryRoot)
+        let records = loadRecords()
+        for rec in records {
+            removeWebClipDirectory("\(webClipsDir)/\(rec.webclipID).webclip")
+            removeThumbnail(webclipID: rec.webclipID)
+        }
+        log("removed \(records.count) WebClip(s)")
+
+        if fm.fileExists(atPath: iconStateBackupURL.path),
+           let data = try? Data(contentsOf: iconStateBackupURL) {
+            try writeRawFile(iconStatePath, data: data)
+            log("restored original IconState.plist")
+        }
+        if fm.fileExists(atPath: desiredIconStateBackupURL.path),
+           let data = try? Data(contentsOf: desiredIconStateBackupURL) {
+            try writeRawFile(desiredIconStatePath, data: data)
+            log("restored original DesiredIconState.plist")
+        }
+        try saveRecords([])
+    }
+
+    // MARK: - IconState.plist Helpers
+
+    private func backupIconStateIfNeeded(_ log: (String) -> Void) throws {
+        try fm.createDirectory(at: backupsDir, withIntermediateDirectories: true)
+        if !fm.fileExists(atPath: iconStateBackupURL.path),
+           let data = fm.contents(atPath: iconStatePath) {
+            try data.write(to: iconStateBackupURL, options: .atomic)
+            log("backed up IconState.plist (\(data.count)B)")
+        }
+        if !fm.fileExists(atPath: desiredIconStateBackupURL.path),
+           let data = fm.contents(atPath: desiredIconStatePath) {
+            try data.write(to: desiredIconStateBackupURL, options: .atomic)
+            log("backed up DesiredIconState.plist (\(data.count)B)")
+        }
+    }
+
+    private func swapInIconState(from oldID: String, to newID: String,
+                                 appendIfMissing: Bool, log: (String) -> Void) throws -> Bool {
+        var swappedPrimary = false
+        for path in [iconStatePath, desiredIconStatePath] {
+            guard let data = fm.contents(atPath: path),
+                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+                  var dict = obj as? [String: Any] else { continue }
+
+            var replaced = false
+            if let bar = dict["buttonBar"] {
+                dict["buttonBar"] = replaceValue(bar, from: oldID, to: newID, replaced: &replaced)
+            }
+            if let lists = dict["iconLists"] {
+                dict["iconLists"] = replaceValue(lists, from: oldID, to: newID, replaced: &replaced)
+            }
+
+            if !replaced && appendIfMissing && !containsIdentifier(dict, id: newID) {
+                var pages = (dict["iconLists"] as? [Any]) ?? []
+                if var lastPage = pages.last as? [Any] {
+                    lastPage.append(newID)
+                    pages[pages.count - 1] = lastPage
+                } else {
+                    pages.append([newID])
+                }
+                dict["iconLists"] = pages
+            }
+
+            guard let encoded = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
+                throw IconThemeError.io("could not encode \((path as NSString).lastPathComponent)")
+            }
+            try writeRawFile(path, data: encoded)
+            if path == iconStatePath { swappedPrimary = replaced }
+        }
+        return swappedPrimary
+    }
+
+    private func appendToIconStateIfAbsent(_ newID: String, log: (String) -> Void) throws -> Bool {
+        for path in [iconStatePath, desiredIconStatePath] {
+            guard let data = fm.contents(atPath: path),
+                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+                  var dict = obj as? [String: Any] else { continue }
+            if containsIdentifier(dict, id: newID) { continue }
+            var pages = (dict["iconLists"] as? [Any]) ?? []
+            if var lastPage = pages.last as? [Any] {
+                lastPage.append(newID)
+                pages[pages.count - 1] = lastPage
+            } else {
+                pages.append([newID])
+            }
+            dict["iconLists"] = pages
+            guard let encoded = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
+                throw IconThemeError.io("could not encode \((path as NSString).lastPathComponent)")
+            }
+            try writeRawFile(path, data: encoded)
+        }
+        return true
+    }
+
+    private func removeFromIconState(_ targetID: String, log: (String) -> Void) throws {
+        for path in [iconStatePath, desiredIconStatePath] {
+            guard let data = fm.contents(atPath: path),
+                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+                  var dict = obj as? [String: Any] else { continue }
+            if let bar = dict["buttonBar"] {
+                dict["buttonBar"] = removeValue(bar, target: targetID)
+            }
+            if let lists = dict["iconLists"] {
+                dict["iconLists"] = removeValue(lists, target: targetID)
+            }
+            if let encoded = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) {
+                try writeRawFile(path, data: encoded)
+            }
+        }
+    }
+
+    private func replaceValue(_ value: Any, from oldID: String, to newID: String, replaced: inout Bool) -> Any {
+        if let str = value as? String {
+            if str == oldID {
+                replaced = true
+                return newID
+            }
+            return str
+        }
+        if let arr = value as? [Any] {
+            return arr.map { replaceValue($0, from: oldID, to: newID, replaced: &replaced) }
+        }
+        if var d = value as? [String: Any], let sub = d["iconLists"] {
+            d["iconLists"] = replaceValue(sub, from: oldID, to: newID, replaced: &replaced)
+            return d
+        }
+        return value
+    }
+
+    private func removeValue(_ value: Any, target: String) -> Any {
+        if let arr = value as? [Any] {
+            return arr.compactMap { item -> Any? in
+                if let str = item as? String, str == target { return nil }
+                return removeValue(item, target: target)
+            }
+        }
+        if var d = value as? [String: Any], let sub = d["iconLists"] {
+            d["iconLists"] = removeValue(sub, target: target)
+            return d
+        }
+        return value
+    }
+
+    private func containsIdentifier(_ value: Any, id: String) -> Bool {
+        if let str = value as? String { return str == id }
+        if let arr = value as? [Any] { return arr.contains { containsIdentifier($0, id: id) } }
+        if let d = value as? [String: Any] {
+            return d.values.contains { containsIdentifier($0, id: id) }
+        }
+        return false
+    }
+
+    // MARK: - Low-level File Helpers
+
+    private func ensureDirectory(_ path: String) throws {
+        var isDir: ObjCBool = false
+        if fm.fileExists(atPath: path, isDirectory: &isDir), isDir.boolValue { return }
+        if mkdir(path, 0o755) != 0, errno != EEXIST {
+            throw IconThemeError.io("mkdir \(path): \(String(cString: strerror(errno)))")
+        }
+    }
+
+    private func writeRawFile(_ path: String, data: Data) throws {
+        let fd = open(path, O_CREAT | O_WRONLY | O_TRUNC, 0o644)
+        guard fd >= 0 else {
+            throw IconThemeError.io("\((path as NSString).lastPathComponent): \(String(cString: strerror(errno)))")
+        }
+        defer { close(fd) }
+        var ok = true
+        data.withUnsafeBytes { raw in
+            var remaining = raw.count
+            var base = raw.baseAddress
+            while remaining > 0 {
+                let n = Darwin.write(fd, base, remaining)
+                if n <= 0 { ok = false; break }
+                remaining -= n
+                base = base?.advanced(by: n)
+            }
+        }
+        fsync(fd)
+        if !ok {
+            throw IconThemeError.io("write \((path as NSString).lastPathComponent): \(String(cString: strerror(errno)))")
+        }
+    }
+
+    private func removeWebClipDirectory(_ dir: String) {
+        if let entries = try? fm.contentsOfDirectory(atPath: dir) {
+            for name in entries {
+                unlink("\(dir)/\(name)")
+            }
+        }
+        rmdir(dir)
+    }
+
+    // MARK: - Friendly App Name Lookup
+
+    static func friendlyName(for bundleID: String) -> String {
+        let known: [String: String] = [
+            "com.tencent.xin": "WeChat · 微信",
+            "com.tencent.mqq": "QQ",
+            "com.alipay.iphoneclient": "Alipay · 支付宝",
+            "com.ss.iphone.ugc.Aweme": "Douyin · 抖音",
+            "com.zhiliaoapp.musically": "TikTok",
+            "com.xingin.discover": "Xiaohongshu · 小红书",
+            "tv.danmaku.bilianime": "Bilibili · 哔哩哔哩",
+            "com.taobao.taobao4iphone": "Taobao · 淘宝",
+            "com.360buy.jdmobile": "JD · 京东",
+            "com.sina.weibo": "Weibo · 微博",
+            "com.netease.cloudmusic": "NetEase Music · 网易云音乐",
+            "com.tencent.QQMusic": "QQ Music · QQ音乐",
+            "com.autonavi.amap": "Amap · 高德地图",
+            "com.baidu.map": "Baidu Maps · 百度地图",
+            "ph.telegra.Telegraph": "Telegram",
+            "com.atebits.Tweetie2": "X",
+            "com.burbn.instagram": "Instagram",
+            "com.google.ios.youtube": "YouTube",
+            "com.apple.Preferences": "Settings · 设置",
+            "com.apple.mobilephone": "Phone · 电话",
+            "com.apple.MobileSMS": "Messages · 信息",
+            "com.apple.mobilesafari": "Safari",
+            "com.apple.mobileslideshow": "Photos · 照片",
+            "com.apple.camera": "Camera · 相机",
+            "com.apple.Music": "Music · 音乐",
+            "com.apple.AppStore": "App Store",
+            "com.apple.Passbook": "Wallet · 钱包",
+            "com.apple.mobilemail": "Mail · 邮件",
+            "com.apple.mobilenotes": "Notes · 备忘录",
+            "com.apple.mobilecal": "Calendar · 日历",
+            "com.apple.mobiletimer": "Clock · 时钟",
+            "com.apple.weather": "Weather · 天气",
+            "com.apple.Maps": "Maps · 地图",
+            "com.apple.DocumentsApp": "Files · 文件",
+            "com.apple.shortcuts": "Shortcuts · 快捷指令",
+            "com.apple.calculator": "Calculator · 计算器",
+            "com.apple.Health": "Health · 健康",
+            "com.apple.facetime": "FaceTime",
+        ]
+        if let name = known[bundleID] { return name }
+        let last = bundleID.split(separator: ".").last.map(String.init) ?? bundleID
+        return last
+    }
+}
+
+@MainActor
+final class IconThemeModel: ObservableObject {
+    @Published var records: [ThemedIconRecord] = []
+    @Published var homeApps: [HomeScreenApp] = []
+    @Published var busy = false
+    @Published var busyTitle = ""
+    @Published var log: [String] = []
+    @Published var alertMessage: String?
+    @Published var offerRespring = false
+
+    var hasLayoutBackup: Bool { IconThemeStore.shared.hasLayoutBackup }
+
+    init() {
+        records = IconThemeStore.shared.loadRecords()
+    }
+
+    func refreshApps() async {
+        let apps: [HomeScreenApp] = await Task.detached(priority: .userInitiated) {
+            (try? IconThemeStore.shared.scanHomeScreenApps()) ?? []
+        }.value
+        homeApps = apps
+        records = IconThemeStore.shared.loadRecords()
+    }
+
+    func apply(bundleID: String, title: String, iconPNG: Data, hideOriginal: Bool) async {
+        guard !busy else { return }
+        busy = true
+        busyTitle = L("Applying custom icon…")
+        log = []
+        let collector = LineCollector(tag: "icons")
+        let result: Result<ThemedIconRecord, Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                let rec = try IconThemeStore.shared.apply(
+                    bundleID: bundleID, title: title, iconPNG: iconPNG,
+                    hideOriginal: hideOriginal, log: { collector.add($0) }
+                )
+                return .success(rec)
+            } catch {
+                collector.add("❌ \(error.localizedDescription)")
+                return .failure(error)
+            }
+        }.value
+        busy = false
+        log = collector.snapshot
+        records = IconThemeStore.shared.loadRecords()
+        switch result {
+        case .success:
+            offerRespring = true
+            alertMessage = L("Custom icon applied. Refresh SpringBoard to see it on your Home Screen.")
+        case .failure(let error):
+            offerRespring = false
+            alertMessage = L("Failed: ") + error.localizedDescription
+        }
+    }
+
+    func restore(_ record: ThemedIconRecord) async {
+        guard !busy else { return }
+        busy = true
+        busyTitle = L("Restoring…")
+        log = []
+        let collector = LineCollector(tag: "icons")
+        let result: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                try IconThemeStore.shared.restore(record, log: { collector.add($0) })
+                return .success(())
+            } catch {
+                collector.add("❌ \(error.localizedDescription)")
+                return .failure(error)
+            }
+        }.value
+        busy = false
+        log = collector.snapshot
+        records = IconThemeStore.shared.loadRecords()
+        switch result {
+        case .success:
+            offerRespring = true
+            alertMessage = L("Original app icon restored. Refresh SpringBoard to apply.")
+        case .failure(let error):
+            offerRespring = false
+            alertMessage = L("Failed: ") + error.localizedDescription
+        }
+    }
+
+    func restoreAll() async {
+        guard !busy else { return }
+        busy = true
+        busyTitle = L("Restoring…")
+        log = []
+        let collector = LineCollector(tag: "icons")
+        let result: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
+            do {
+                try IconThemeStore.shared.restoreAll(log: { collector.add($0) })
+                return .success(())
+            } catch {
+                collector.add("❌ \(error.localizedDescription)")
+                return .failure(error)
+            }
+        }.value
+        busy = false
+        log = collector.snapshot
+        records = IconThemeStore.shared.loadRecords()
+        switch result {
+        case .success:
+            offerRespring = true
+            alertMessage = L("All custom icons removed and original layout restored. Refresh SpringBoard to apply.")
+        case .failure(let error):
+            offerRespring = false
+            alertMessage = L("Failed: ") + error.localizedDescription
+        }
+    }
+}

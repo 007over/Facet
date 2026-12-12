@@ -23,6 +23,13 @@ struct ToolsView: View {
 
             Section(L("System")) {
                 NavigationLink {
+                    IconThemeTool()
+                } label: {
+                    ToolRow(icon: "app.badge.checkmark", tint: .pink,
+                            title: L("Custom App Icons"),
+                            detail: L("Replace icons & auto-hide originals"))
+                }
+                NavigationLink {
                     StatusBarTool()
                 } label: {
                     ToolRow(icon: "cellularbars", tint: .blue,

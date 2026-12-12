@@ -11,6 +11,7 @@
 		0645E321F39729A7387A989F /* CallToneTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D6B54F427BF859E4B484AD7 /* CallToneTool.swift */; };
 		0C449FC8106128791212CBC1 /* WalletCardTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 901F6A907D613DE16D9E2276 /* WalletCardTool.swift */; };
 		0D224F802EA00510E5B62A29 /* CardStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA7B13505F2F47952CFA13D2 /* CardStore.swift */; };
+		150A0666401C24DA131ED700 /* IconThemeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3563C1EE5E564BFBB502268E /* IconThemeStore.swift */; };
 		162D4DD89C11AAA36D479027 /* TemporaryExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CE4760FCE12B3150EE74BE /* TemporaryExport.swift */; };
 		18D14991A74833E2DBD49B8C /* Hotd0g.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E22F74BC6AD00DF4280A611 /* Hotd0g.swift */; };
 		296489728F3CF7592698760E /* StatusBar.m in Sources */ = {isa = PBXBuildFile; fileRef = DE98B3D6F973884B75323BBF /* StatusBar.m */; };
@@ -27,6 +28,7 @@
 		53B27E2918EC7DCE947FB7F7 /* Skins.swift in Sources */ = {isa = PBXBuildFile; fileRef = C685D06B7397B3980BE30198 /* Skins.swift */; };
 		594FFE25C3978B00760E2888 /* SpringBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A322D1426AB51228171DA31 /* SpringBoard.swift */; };
 		5BDABB6123F82D589814D421 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D4428F6890FF02E2A89F88 /* RootView.swift */; };
+		617FA485030F4D94CC33649E /* IconThemeTool.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11A4351731107830CE5A1F05 /* IconThemeTool.swift */; };
 		6CCB927DB4051290E9C7C9BF /* AboutView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CA7B7A57341DF27A1FAE321 /* AboutView.swift */; };
 		7AAB66F9AC4BE9FB4946F95E /* AirBeepStartSilence.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 8AC828EF10D52AC211E3E3E9 /* AirBeepStartSilence.m4a */; };
 		8293378A07EAA43AB1863767 /* ToolsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB932D92C6B23078511B896 /* ToolsView.swift */; };
@@ -45,6 +47,7 @@
 		066D2BAFFD09E14B51B6593B /* WalletCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletCard.swift; sourceTree = "<group>"; };
 		0EAE9425FC10390CBDDA72A4 /* FacetLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FacetLog.swift; sourceTree = "<group>"; };
 		1097748D7EC9B75715A7F8D0 /* ToneStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToneStore.swift; sourceTree = "<group>"; };
+		11A4351731107830CE5A1F05 /* IconThemeTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconThemeTool.swift; sourceTree = "<group>"; };
 		1BD7E05733642CF9D53C6AAC /* PlistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlistStore.swift; sourceTree = "<group>"; };
 		1C9EA04BB9ED402D14A5280A /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		1E22F74BC6AD00DF4280A611 /* Hotd0g.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hotd0g.swift; sourceTree = "<group>"; };
@@ -52,6 +55,7 @@
 		2A322D1426AB51228171DA31 /* SpringBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpringBoard.swift; sourceTree = "<group>"; };
 		316DF35F220A66DDD766E1FE /* StatusBarArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarArchive.swift; sourceTree = "<group>"; };
 		32B5B91F013C23DF0B021F21 /* StatusBarStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatusBarStore.swift; sourceTree = "<group>"; };
+		3563C1EE5E564BFBB502268E /* IconThemeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IconThemeStore.swift; sourceTree = "<group>"; };
 		46EAB6B5AE9ACBB39B983422 /* BackupsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackupsView.swift; sourceTree = "<group>"; };
 		4A9377ACC45F03603D45CD46 /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		4D6B54F427BF859E4B484AD7 /* CallToneTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CallToneTool.swift; sourceTree = "<group>"; };
@@ -89,6 +93,7 @@
 				5478B82F918AB1F337BF7729 /* BinaryPlist.swift */,
 				AA7B13505F2F47952CFA13D2 /* CardStore.swift */,
 				1E22F74BC6AD00DF4280A611 /* Hotd0g.swift */,
+				3563C1EE5E564BFBB502268E /* IconThemeStore.swift */,
 				1BD7E05733642CF9D53C6AAC /* PlistStore.swift */,
 				C685D06B7397B3980BE30198 /* Skins.swift */,
 				2A322D1426AB51228171DA31 /* SpringBoard.swift */,
@@ -144,6 +149,7 @@
 				4D6B54F427BF859E4B484AD7 /* CallToneTool.swift */,
 				F1FAB3559AB916A55DA21977 /* CardFaceApp.swift */,
 				0EAE9425FC10390CBDDA72A4 /* FacetLog.swift */,
+				11A4351731107830CE5A1F05 /* IconThemeTool.swift */,
 				B796EC12462A1529BB2971AB /* NeoSpringView.swift */,
 				C9D4428F6890FF02E2A89F88 /* RootView.swift */,
 				D624DD5F6D8E7691A16B7DEC /* SpringBoardTool.swift */,
@@ -209,7 +215,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 1600;
 				TargetAttributes = {
 					DC7521770DC7FDE92CC3BE30 = {
 						DevelopmentTeam = "";
@@ -269,6 +275,8 @@
 				FBCE17F9C8789A9E5C362F75 /* FacetLog.swift in Sources */,
 				18D14991A74833E2DBD49B8C /* Hotd0g.swift in Sources */,
 				BAC798C3B1DCEBF18E65975D /* Hotd0gShim.m in Sources */,
+				150A0666401C24DA131ED700 /* IconThemeStore.swift in Sources */,
+				617FA485030F4D94CC33649E /* IconThemeTool.swift in Sources */,
 				43345A762779060650005602 /* NeoSpringView.swift in Sources */,
 				B7881E8E635E897D1D715D1A /* PlistStore.swift in Sources */,
 				5BDABB6123F82D589814D421 /* RootView.swift in Sources */,
