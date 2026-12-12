@@ -108,7 +108,7 @@ final class StatusBarStore {
     }
 
     var hasBackup: Bool {
-        fm.fileExists(atPath: backupURL.path) || fm.fileExists(atPath: archiveBackupURL.path)
+        fm.fileExists(atPath: (usesArchive ? archiveBackupURL : backupURL).path)
     }
 
     /// Snapshots the current override file (via the shim) before the first write.
@@ -117,19 +117,19 @@ final class StatusBarStore {
                                withIntermediateDirectories: true)
         if !fm.fileExists(atPath: backupURL.path) {
             if let data = try Hotd0g.readOptional(file) {
-                try data.write(to: backupURL)
+                try data.write(to: backupURL, options: .atomic)
                 log("backed up original statusBarOverrides (\(data.count)B)")
             } else {
-                try Data().write(to: backupURL)
+                try Data().write(to: backupURL, options: .atomic)
                 log("no original statusBarOverrides; recorded empty backup")
             }
         }
         if !fm.fileExists(atPath: archiveBackupURL.path) {
             if let data = try Hotd0g.readOptional(archiveFile) {
-                try data.write(to: archiveBackupURL)
+                try data.write(to: archiveBackupURL, options: .atomic)
                 log("backed up original StatusBarOverrides.archive (\(data.count)B)")
             } else {
-                try Data().write(to: archiveBackupURL)
+                try Data().write(to: archiveBackupURL, options: .atomic)
                 log("no original StatusBarOverrides.archive; recorded empty backup")
             }
         }
@@ -172,8 +172,14 @@ final class StatusBarStore {
     }
 
     func restore(log: (String) -> Void) throws {
-        if fm.fileExists(atPath: backupURL.path) {
-            let data = (try? Data(contentsOf: backupURL)) ?? Data()
+        // Only a successfully read empty marker means there was no original file.
+        // Read both backups before changing either destination.
+        let classic = try StoredFile.readIfPresent(backupURL)
+        let archive = try StoredFile.readIfPresent(archiveBackupURL)
+        guard (usesArchive ? archive : classic) != nil else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
+        if let data = classic {
             if data.isEmpty {
                 try Hotd0g.remove(file)
                 log("removed statusBarOverrides")
@@ -182,8 +188,7 @@ final class StatusBarStore {
                 log("restored original statusBarOverrides")
             }
         }
-        if fm.fileExists(atPath: archiveBackupURL.path) {
-            let data = (try? Data(contentsOf: archiveBackupURL)) ?? Data()
+        if let data = archive {
             if data.isEmpty {
                 // On iOS 27+, systemstatusd keeps the active override in memory and
                 // survives NeoSpring. If SpringBoard restarts before a full reboot,

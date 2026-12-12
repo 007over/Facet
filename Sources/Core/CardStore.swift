@@ -157,13 +157,20 @@ final class CardStore {
         log("按卡内现有文件生成 \(skins.count) 个卡面：\(skins.keys.sorted().joined(separator: ", "))")
 
         let stamp = Self.stamp()
-        let backupID = "\(card.id)-\(stamp)"
+        let backupID = "\(card.id)-\(stamp)-\(UUID().uuidString)"
         let backupDir = backupsDirectory.appendingPathComponent(backupID, isDirectory: true)
         var entries: [BackupManifest.Entry] = []
+        var published = false
+        // 清单发布前没有改动原卡，只清理本次未完成的备份。发布后即使写入失败也要保留。
+        defer {
+            if !published {
+                try? fm.removeItem(at: backupDir)
+            }
+        }
 
         // 1. 备份被覆盖的文件
-        try? fm.createDirectory(at: backupDir.appendingPathComponent("files"),
-                                withIntermediateDirectories: true)
+        try fm.createDirectory(at: backupDir.appendingPathComponent("files"),
+                               withIntermediateDirectories: true)
         for (name, _) in skins.sorted(by: { $0.key < $1.key }) {
             let target = passDir + "/" + name
             let existed = fm.fileExists(atPath: target)
@@ -179,6 +186,36 @@ final class CardStore {
             entries.append(.init(kind: "skin", target: name, existed: existed, storage: existed ? "skin__" + name : nil))
         }
 
+        // 先备份缓存，清单落盘后才允许修改卡面，确保中途失败也能在列表找到备份。
+        var cacheTargets: [URL] = []
+        for ext in [".cache", ".pkcache"] {
+            let cacheDir = root + "/" + card.id + ext
+            var isDir: ObjCBool = false
+            guard fm.fileExists(atPath: cacheDir, isDirectory: &isDir), isDir.boolValue else { continue }
+            for leaf in ["FrontFace", "Preview", "PlaceHolder"] {
+                let target = cacheDir + "/" + leaf
+                let existed = fm.fileExists(atPath: target)
+                if existed {
+                    let url = URL(fileURLWithPath: target)
+                    guard try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                        throw CardStoreError.io("缓存不是普通文件：\(leaf)")
+                    }
+                    let stored = "cache__\(ext)__\(leaf)"
+                    try fm.copyItem(atPath: target,
+                                    toPath: backupDir.appendingPathComponent("files/" + stored).path)
+                }
+                entries.append(.init(kind: "cache", target: "\(ext)|\(leaf)", existed: existed,
+                                     storage: existed ? "cache__\(ext)__\(leaf)" : nil))
+                cacheTargets.append(URL(fileURLWithPath: target))
+            }
+        }
+        let manifest = BackupManifest(id: backupID, cardID: card.id, cardName: card.displayName,
+                                      createdAt: Date().timeIntervalSince1970, direction: "flash",
+                                      entries: entries)
+        let manifestData = try JSONEncoder().encode(manifest)
+        try manifestData.write(to: backupDir.appendingPathComponent("manifest.json"), options: .atomic)
+        published = true
+
         // 2. 写入皮肤
         var written = 0
         for (name, data) in skins.sorted(by: { $0.key < $1.key }) {
@@ -192,33 +229,18 @@ final class CardStore {
         }
         log("已写入 \(written) 个皮肤文件")
 
-        // 3. 失效缓存（AirCard 的做法：把 FrontFace/Preview/PlaceHolder 写成 corrupted）
+        // 3. 失效缓存
         let corrupted = Data("corrupted".utf8)
-        for ext in [".cache", ".pkcache"] {
-            let cacheDir = root + "/" + card.id + ext
-            var isDir: ObjCBool = false
-            guard fm.fileExists(atPath: cacheDir, isDirectory: &isDir), isDir.boolValue else { continue }
-            for leaf in ["FrontFace", "Preview", "PlaceHolder"] {
-                let target = cacheDir + "/" + leaf
-                let existed = fm.fileExists(atPath: target)
-                if existed {
-                    let stored = "cache__\(ext)__\(leaf)"
-                    try? fm.copyItem(atPath: target,
-                                     toPath: backupDir.appendingPathComponent("files/" + stored).path)
-                }
-                entries.append(.init(kind: "cache", target: "\(ext)|\(leaf)", existed: existed,
-                                     storage: existed ? "cache__\(ext)__\(leaf)" : nil))
-                try? corrupted.write(to: URL(fileURLWithPath: target))
-            }
-            log("失效缓存 \(ext)")
+        for target in cacheTargets {
+            try corrupted.write(to: target)
         }
 
         // 4. 回读校验
         var verified = 0
         for (name, expected) in skins {
-            let actual = (try? Data(contentsOf: URL(fileURLWithPath: passDir + "/" + name))) ?? Data()
-            if actual.count != expected.count {
-                throw CardStoreError.io("回读 \(name) 大小不一致：\(actual.count) vs \(expected.count)")
+            let actual = try Data(contentsOf: URL(fileURLWithPath: passDir + "/" + name))
+            guard actual == expected else {
+                throw CardStoreError.io("回读 \(name) 内容不一致")
             }
             verified += 1
         }
@@ -229,13 +251,7 @@ final class CardStore {
         let hash = Self.digest(primary)
         log("校验通过 \(verified)/\(skins.count) 个文件 sha256=\(hash.prefix(12))…")
 
-        // 5. 记录备份与索引
-        let manifest = BackupManifest(id: backupID, cardID: card.id, cardName: card.displayName,
-                                      createdAt: Date().timeIntervalSince1970, direction: "flash",
-                                      entries: entries)
-        if let data = try? JSONEncoder().encode(manifest) {
-            try? data.write(to: backupDir.appendingPathComponent("manifest.json"))
-        }
+        // 5. 所有卡面校验成功后才更新索引。
         var index = loadAppliedIndex()
         index[card.id] = Date().timeIntervalSince1970
         saveAppliedIndex(index)
@@ -278,29 +294,65 @@ final class CardStore {
         guard fm.fileExists(atPath: passDir) else {
             throw CardStoreError.io("\(passDir) 不在了")
         }
-        var restored = 0
+        // 在修改任何卡面前读取全部原件。旧版本可能只留下清单，缺少缓存副本。
+        var operations: [(target: URL, original: Data?)] = []
+        guard manifest.id == backupID, !manifest.cardID.contains("/"),
+              manifest.entries.contains(where: { $0.kind == "skin" }) else {
+            throw CardStoreError.io("备份清单无效")
+        }
         for entry in manifest.entries {
-            let storage = entry.storage.flatMap { dir.appendingPathComponent("files/" + $0) }
-            if entry.kind == "skin" {
-                let target = passDir + "/" + entry.target
-                if let storage, fm.fileExists(atPath: storage.path) {
-                    try? fm.removeItem(atPath: target)
-                    try fm.copyItem(atPath: storage.path, toPath: target)
-                    restored += 1
-                } else if !entry.existed {
-                    try? fm.removeItem(atPath: target)
-                }
+            let target: URL
+            if entry.kind == "skin", !entry.target.contains("/"), Self.artKind(for: entry.target) != nil {
+                target = URL(fileURLWithPath: passDir).appendingPathComponent(entry.target)
             } else if entry.kind == "cache" {
-                let parts = entry.target.split(separator: "|", maxSplits: 1).map(String.init)
-                guard parts.count == 2 else { continue }
-                let target = root + "/" + manifest.cardID + parts[0] + "/" + parts[1]
-                if let storage, fm.fileExists(atPath: storage.path) {
-                    try? fm.removeItem(atPath: target)
-                    try fm.copyItem(atPath: storage.path, toPath: target)
-                    restored += 1
-                } else if !entry.existed {
-                    try? fm.removeItem(atPath: target)
+                let parts = entry.target.components(separatedBy: "|")
+                guard parts.count == 2, [".cache", ".pkcache"].contains(parts[0]),
+                      ["FrontFace", "Preview", "PlaceHolder"].contains(parts[1]) else {
+                    throw CardStoreError.io("缓存备份清单无效")
                 }
+                let cacheDir = root + "/" + manifest.cardID + parts[0]
+                // 系统可能已清理整个缓存目录，此时无需重建缓存。
+                guard fm.fileExists(atPath: cacheDir) else {
+                    continue
+                }
+                target = URL(fileURLWithPath: cacheDir).appendingPathComponent(parts[1])
+            } else {
+                throw CardStoreError.io("无法识别备份项")
+            }
+            if fm.fileExists(atPath: target.path) {
+                guard try target.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw CardStoreError.io("还原目标不是普通文件")
+                }
+            }
+            if entry.existed {
+                guard let storage = entry.storage, !storage.contains("/") else {
+                    throw CardStoreError.io("缺少备份文件名")
+                }
+                let source = dir.appendingPathComponent("files/" + storage)
+                let original = try StoredFile.readIfPresent(source)
+                if entry.kind == "cache", original == nil {
+                    log("旧备份缺少缓存 \(entry.target)，保留现有缓存")
+                    continue
+                }
+                guard let original, entry.kind != "skin" || !original.isEmpty else {
+                    throw CardStoreError.io("缺少有效卡面备份：\(entry.target)")
+                }
+                operations.append((target, original))
+            } else {
+                operations.append((target, nil))
+            }
+        }
+
+        var restored = 0
+        for (target, original) in operations {
+            if let original {
+                try original.write(to: target)
+                guard try Data(contentsOf: target) == original else {
+                    throw CardStoreError.io("还原校验失败：\(target.lastPathComponent)")
+                }
+                restored += 1
+            } else if fm.fileExists(atPath: target.path) {
+                try fm.removeItem(at: target)
             }
         }
         log("还原 \(restored) 个文件")
