@@ -82,7 +82,7 @@ struct StatusBarTool: View {
             ToolbarItem(placement: .topBarTrailing) {
                 Button(L("Apply")) { Task { await model.apply() } }
                     .fontWeight(.semibold)
-                    .disabled(model.busy || !model.dirty)
+                    .disabled(model.busy || !model.canApply)
             }
         }
         .overlay { if model.busy { BusyOverlay(title: model.busyTitle, log: model.log) } }

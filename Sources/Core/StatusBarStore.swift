@@ -44,6 +44,10 @@ struct StatusBarConfig: Equatable, Codable {
 
     var isEmpty: Bool { self == StatusBarConfig() }
 
+    var hasCarrierName: Bool {
+        (carrierOn && !carrier.isEmpty) || (secondaryCarrierOn && !secondaryCarrier.isEmpty)
+    }
+
     func toNative() -> FacetStatusBarConfig {
         var c = FacetStatusBarConfig()
         c.overrideCarrier = carrierOn ? 1 : 0
@@ -135,8 +139,7 @@ final class StatusBarStore {
         try backupOriginalIfNeeded(log)
 
         if usesArchive {
-            let hasAny = (config.carrierOn && !config.carrier.isEmpty)
-                || (config.secondaryCarrierOn && !config.secondaryCarrier.isEmpty)
+            let hasAny = config.hasCarrierName
                 || (config.timeOn && !config.time.isEmpty)
                 || config.batteryOn
                 || config.gsmOn
@@ -268,7 +271,11 @@ final class StatusBarModel: ObservableObject {
     var accessMethod: String { StatusBarStore.shared.accessMethod }
     var usesArchive: Bool { StatusBarStore.shared.usesArchive }
     var hasBackup: Bool { StatusBarStore.shared.hasBackup }
-    var dirty: Bool { config != applied }
+
+    // Saved preferences can outlive the archive or come from a previous encoder.
+    var canApply: Bool {
+        config != applied || (usesArchive && config.hasCarrierName)
+    }
 
     init() {
         if let saved = loadConfig() {
