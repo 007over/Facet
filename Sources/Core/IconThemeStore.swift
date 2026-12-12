@@ -163,10 +163,25 @@ final class IconThemeStore {
         let webclipID = existingIndex.map { records[$0].webclipID }
             ?? UUID().uuidString.replacingOccurrences(of: "-", with: "")
 
-        // 1. Create /private/var/mobile/Library/WebClips/<webclipID>.webclip
+        // 1. Grant /private/var/mobile/Library/WebClips directly (if it exists) before mkdir
         try ensureDirectory(webClipsDir)
+        do {
+            try Hotd0g.grant(webClipsDir)
+            log("granted \(webClipsDir)")
+        } catch {
+            log("direct WebClips grant failed (\(error.localizedDescription)), using Library lease")
+        }
         let clipDir = "\(webClipsDir)/\(webclipID).webclip"
-        try ensureDirectory(clipDir)
+        do {
+            try ensureDirectory(clipDir)
+        } catch {
+            var st = stat()
+            if stat(webClipsDir, &st) == 0 {
+                log(String(format: "WebClips stat: uid=%d gid=%d mode=%o flags=0x%x",
+                           st.st_uid, st.st_gid, st.st_mode & 0o7777, st.st_flags))
+            }
+            throw error
+        }
 
         // 2. Write icon.png
         let iconPath = "\(clipDir)/icon.png"
