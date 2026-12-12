@@ -2,6 +2,12 @@
 
 English | [简体中文](CHANGELOG_ZH-CN.md)
 
+## [0.1.4] - 2026-12-12
+
+### Added
+
+- **Status Bar**: hide VPN, Location, Rotation Lock, Alarm, Silent Bell, and Focus icons on iOS 27+.
+
 ## [0.1.3] - 2026-12-12
 
 ### Fixed
