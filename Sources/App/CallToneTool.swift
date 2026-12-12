@@ -53,7 +53,7 @@ struct CallToneTool: View {
                 } label: {
                     Label(L("Restore original tones"), systemImage: "arrow.uturn.backward")
                 }
-                .disabled(model.busy || !model.hasBackup || isSilenced != true || model.locked == true)
+                .disabled(model.busy || !model.hasBackup || model.locked != false)
             }
 
             // Experimental lock.

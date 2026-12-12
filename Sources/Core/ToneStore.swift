@@ -104,7 +104,7 @@ final class ToneStore {
             guard let data = try Hotd0g.readOptional(spec.systemPath) else {
                 continue // absent (optional tone or not shipped)
             }
-            try data.write(to: dest)
+            try data.write(to: dest, options: .atomic)
             log("backed up \(spec.name)")
         }
     }
@@ -133,12 +133,32 @@ final class ToneStore {
     func restore(log: (String) -> Void) throws {
         FacetLog.shared.append("[tones] restore requested")
         if isLocked() { throw ToneStoreError.locked }
-        guard hasBackup else { throw ToneStoreError.missingBackup }
+        // Check every available original before starting a potentially partial restore.
+        var originals: [(ToneFileSpec, Data)] = []
+        var missing: [String] = []
         for spec in files {
             let src = backupDir.appendingPathComponent(spec.name)
-            guard let data = try? Data(contentsOf: src) else { continue }
+            guard let data = try StoredFile.readIfPresent(src), !data.isEmpty else {
+                if !spec.optional || fm.fileExists(atPath: src.path) {
+                    missing.append(spec.name)
+                }
+                continue
+            }
+            originals.append((spec, data))
+        }
+        guard !originals.isEmpty else {
+            throw ToneStoreError.missingBackup
+        }
+        for (spec, data) in originals {
             try Hotd0g.write(spec.systemPath, data)
+            guard try Hotd0g.readOptional(spec.systemPath) == data else {
+                throw ToneStoreError.io(L("verification failed: ") + spec.name)
+            }
             log("restored \(spec.name)")
+        }
+        // Older versions may have saved only some originals. Keep those recoverable.
+        if !missing.isEmpty {
+            throw ToneStoreError.io(missing.joined(separator: ", ") + " " + L("is missing"))
         }
     }
 

@@ -79,9 +79,17 @@ final class IconThemeStore {
     // MARK: - Records & Thumbnails
 
     func loadRecords() -> [ThemedIconRecord] {
-        guard let data = try? Data(contentsOf: recordsURL),
-              let list = try? JSONDecoder().decode([ThemedIconRecord].self, from: data) else {
+        (try? readRecords()) ?? []
+    }
+
+    /// A failed read must never turn into an empty list during a mutation.
+    private func readRecords() throws -> [ThemedIconRecord] {
+        guard let data = try StoredFile.readIfPresent(recordsURL) else {
             return []
+        }
+        let list = try JSONDecoder().decode([ThemedIconRecord].self, from: data)
+        guard list.allSatisfy({ !$0.webclipID.isEmpty && !$0.webclipID.contains("/") }) else {
+            throw CocoaError(.fileReadCorruptFile)
         }
         return list.sorted { $0.createdAt > $1.createdAt }
     }
@@ -158,7 +166,7 @@ final class IconThemeStore {
         try backupIconStateIfNeeded(log)
 
         // Reuse existing webclip if this bundleID was already themed.
-        var records = loadRecords()
+        var records = try readRecords()
         let existingIndex = records.firstIndex { $0.bundleID == cleanID }
         let webclipID = existingIndex.map { records[$0].webclipID }
             ?? UUID().uuidString.replacingOccurrences(of: "-", with: "")
@@ -237,8 +245,10 @@ final class IconThemeStore {
     func restore(_ record: ThemedIconRecord, log: (String) -> Void) throws {
         try Hotd0g.grant(libraryRoot)
         let clipDir = "\(webClipsDir)/\(record.webclipID).webclip"
-        removeWebClipDirectory(clipDir)
-        log("removed \(record.webclipID).webclip")
+        var records = try readRecords()
+        guard records.contains(where: { $0.id == record.id && $0.webclipID == record.webclipID }) else {
+            throw CocoaError(.fileReadNoSuchFile)
+        }
 
         if record.hideOriginal {
             _ = try swapInIconState(from: record.webclipID, to: record.bundleID, appendIfMissing: false, log: log)
@@ -248,7 +258,8 @@ final class IconThemeStore {
             log("removed \(record.webclipID) from IconState.plist")
         }
 
-        var records = loadRecords()
+        try removeWebClipDirectory(clipDir)
+        log("removed \(record.webclipID).webclip")
         records.removeAll { $0.id == record.id }
         try saveRecords(records)
         removeThumbnail(webclipID: record.webclipID)
@@ -256,23 +267,26 @@ final class IconThemeStore {
 
     func restoreAll(log: (String) -> Void) throws {
         try Hotd0g.grant(libraryRoot)
-        let records = loadRecords()
+        let records = try readRecords()
+        // Validate both snapshots before deleting any clips or their recovery records.
+        let primary = try Data(contentsOf: iconStateBackupURL)
+        let desired = try StoredFile.readIfPresent(desiredIconStateBackupURL)
+        _ = try StoredFile.dictionary(primary, at: iconStateBackupURL)
+        if let desired {
+            _ = try StoredFile.dictionary(desired, at: desiredIconStateBackupURL)
+        }
+        try writeRawFile(iconStatePath, data: primary)
+        log("restored original IconState.plist")
+        if let desired {
+            try writeRawFile(desiredIconStatePath, data: desired)
+            log("restored original DesiredIconState.plist")
+        }
+
         for rec in records {
-            removeWebClipDirectory("\(webClipsDir)/\(rec.webclipID).webclip")
+            try removeWebClipDirectory("\(webClipsDir)/\(rec.webclipID).webclip")
             removeThumbnail(webclipID: rec.webclipID)
         }
         log("removed \(records.count) WebClip(s)")
-
-        if fm.fileExists(atPath: iconStateBackupURL.path),
-           let data = try? Data(contentsOf: iconStateBackupURL) {
-            try writeRawFile(iconStatePath, data: data)
-            log("restored original IconState.plist")
-        }
-        if fm.fileExists(atPath: desiredIconStateBackupURL.path),
-           let data = try? Data(contentsOf: desiredIconStateBackupURL) {
-            try writeRawFile(desiredIconStatePath, data: data)
-            log("restored original DesiredIconState.plist")
-        }
         try saveRecords([])
     }
 
@@ -280,25 +294,38 @@ final class IconThemeStore {
 
     private func backupIconStateIfNeeded(_ log: (String) -> Void) throws {
         try fm.createDirectory(at: backupsDir, withIntermediateDirectories: true)
-        if !fm.fileExists(atPath: iconStateBackupURL.path),
-           let data = fm.contents(atPath: iconStatePath) {
-            try data.write(to: iconStateBackupURL, options: .atomic)
-            log("backed up IconState.plist (\(data.count)B)")
+        for (path, data, _) in try layouts() {
+            let url = path == iconStatePath ? iconStateBackupURL : desiredIconStateBackupURL
+            if let saved = try StoredFile.readIfPresent(url) {
+                _ = try StoredFile.dictionary(saved, at: url)
+                continue
+            }
+            try data.write(to: url, options: .atomic)
+            log("backed up \(url.lastPathComponent) (\(data.count)B)")
         }
-        if !fm.fileExists(atPath: desiredIconStateBackupURL.path),
-           let data = fm.contents(atPath: desiredIconStatePath) {
-            try data.write(to: desiredIconStateBackupURL, options: .atomic)
-            log("backed up DesiredIconState.plist (\(data.count)B)")
+    }
+
+    /// Only the secondary layout may be absent. Decode both before any edits.
+    private func layouts() throws -> [(String, Data, [String: Any])] {
+        var result: [(String, Data, [String: Any])] = []
+        for path in [iconStatePath, desiredIconStatePath] {
+            let url = URL(fileURLWithPath: path)
+            guard let data = try StoredFile.readIfPresent(url) else {
+                if path == iconStatePath {
+                    throw CocoaError(.fileReadNoSuchFile)
+                }
+                continue
+            }
+            result.append((path, data, try StoredFile.dictionary(data, at: url)))
         }
+        return result
     }
 
     private func swapInIconState(from oldID: String, to newID: String,
                                  appendIfMissing: Bool, log: (String) -> Void) throws -> Bool {
         var swappedPrimary = false
-        for path in [iconStatePath, desiredIconStatePath] {
-            guard let data = fm.contents(atPath: path),
-                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-                  var dict = obj as? [String: Any] else { continue }
+        for (path, _, layout) in try layouts() {
+            var dict = layout
 
             var replaced = false
             if let bar = dict["buttonBar"] {
@@ -329,10 +356,8 @@ final class IconThemeStore {
     }
 
     private func appendToIconStateIfAbsent(_ newID: String, log: (String) -> Void) throws -> Bool {
-        for path in [iconStatePath, desiredIconStatePath] {
-            guard let data = fm.contents(atPath: path),
-                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-                  var dict = obj as? [String: Any] else { continue }
+        for (path, _, layout) in try layouts() {
+            var dict = layout
             if containsIdentifier(dict, id: newID) { continue }
             var pages = (dict["iconLists"] as? [Any]) ?? []
             if var lastPage = pages.last as? [Any] {
@@ -351,19 +376,16 @@ final class IconThemeStore {
     }
 
     private func removeFromIconState(_ targetID: String, log: (String) -> Void) throws {
-        for path in [iconStatePath, desiredIconStatePath] {
-            guard let data = fm.contents(atPath: path),
-                  let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-                  var dict = obj as? [String: Any] else { continue }
+        for (path, _, layout) in try layouts() {
+            var dict = layout
             if let bar = dict["buttonBar"] {
                 dict["buttonBar"] = removeValue(bar, target: targetID)
             }
             if let lists = dict["iconLists"] {
                 dict["iconLists"] = removeValue(lists, target: targetID)
             }
-            if let encoded = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) {
-                try writeRawFile(path, data: encoded)
-            }
+            let encoded = try PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0)
+            try writeRawFile(path, data: encoded)
         }
     }
 
@@ -435,19 +457,17 @@ final class IconThemeStore {
                 base = base?.advanced(by: n)
             }
         }
-        fsync(fd)
-        if !ok {
+        if !ok || fsync(fd) != 0 {
             throw IconThemeError.io("write \((path as NSString).lastPathComponent): \(String(cString: strerror(errno)))")
         }
     }
 
-    private func removeWebClipDirectory(_ dir: String) {
-        if let entries = try? fm.contentsOfDirectory(atPath: dir) {
-            for name in entries {
-                unlink("\(dir)/\(name)")
-            }
+    private func removeWebClipDirectory(_ dir: String) throws {
+        do {
+            try fm.removeItem(atPath: dir)
+        } catch CocoaError.fileNoSuchFile {
+            // A prior attempt may have removed this clip before saving the records.
         }
-        rmdir(dir)
     }
 
     // MARK: - Friendly App Name Lookup

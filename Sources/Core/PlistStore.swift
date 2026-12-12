@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
 //  PlistStore.swift
-//  SpringBoard / global-domain preference keys via cfprefsd.
-//
-//  These keys go straight through CFPreferences — the same path SpringBoard
-//  reads — so there is no hotd0g / siriactionsd XPC involved and nothing to be
-//  interrupted (no 4097). cfprefsd persists the value and SpringBoard picks it
-//  up after a respring. Which individual keys the OS honors still varies by
-//  version, but the write mechanism itself works (e.g. UIStatusBarShowBuildVersion
-//  shows the build number in the status bar).
-//
+//  Direct preference edits with per-key snapshots. Never replace the entire
+//  domain with a backup: other settings may have changed in the meantime.
 
 import Foundation
 
@@ -42,10 +35,40 @@ final class PlistStore {
         return map[domain.rawValue] ?? []
     }
 
-    private func recordWritten(_ keys: [String], domain: PlistDomain) {
-        var map = UserDefaults.standard.dictionary(forKey: recordKey) as? [String: [String]] ?? [:]
-        map[domain.rawValue] = Array(Set(map[domain.rawValue] ?? []).union(keys)).sorted()
-        UserDefaults.standard.set(map, forKey: recordKey)
+    private func snapshotURL(_ domain: PlistDomain) -> URL {
+        FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Facet/PreferenceBackups")
+            .appendingPathComponent(domain.fileName)
+    }
+
+    /// An empty array records an originally absent key. A single element preserves
+    /// its exact plist value, including an explicit false or an empty collection.
+    private func originals(_ domain: PlistDomain) throws -> [String: [Any]] {
+        let url = snapshotURL(domain)
+        guard let data = try StoredFile.readIfPresent(url) else {
+            return [:]
+        }
+        guard let values = try StoredFile.dictionary(data, at: url) as? [String: [Any]],
+              !values.isEmpty, values.values.allSatisfy({ $0.count <= 1 }) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return values
+    }
+
+    private func snapshot(_ domain: PlistDomain, keys: [String], current: [String: Any]) throws {
+        var saved = try originals(domain)
+        let legacy = Set(recordedKeys(domain))
+        for key in keys where saved[key] == nil && !legacy.contains(key) {
+            saved[key] = current[key].map { [$0] } ?? []
+        }
+        guard !saved.isEmpty else {
+            return
+        }
+        let url = snapshotURL(domain)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
+                                                withIntermediateDirectories: true)
+        let bytes = try PropertyListSerialization.data(fromPropertyList: saved, format: .binary, options: 0)
+        try bytes.write(to: url, options: .atomic)
     }
 
     private func clearRecorded(_ domain: PlistDomain) {
@@ -83,7 +106,7 @@ final class PlistStore {
     }
 
     func hasBackup(_ domain: PlistDomain) -> Bool {
-        !recordedKeys(domain).isEmpty
+        !recordedKeys(domain).isEmpty || FileManager.default.fileExists(atPath: snapshotURL(domain).path)
     }
 
     // MARK: - Write
@@ -97,47 +120,42 @@ final class PlistStore {
         for (key, value) in changes {
             FacetLog.shared.append("[prefs] set \(key) = \(value.map { "\($0)" } ?? "<remove>") in \(domain.fileName)")
         }
-        try writeFileFallback(domain, changes: changes, log: log)
-        recordWritten(Array(changes.keys), domain: domain)
+        try writeFileFallback(domain, changes: changes, captureOriginals: true, log: log)
         return true
     }
 
     /// Writes the plist file directly after granting `/private/var/mobile/Library`.
     private func writeFileFallback(_ domain: PlistDomain, changes: [String: Any?],
-                                   log: (String) -> Void) throws {
+                                   captureOriginals: Bool, log: (String) -> Void) throws {
         do {
             try Hotd0g.grant("/private/var/mobile/Library")
         } catch {
             throw PlistStoreError.io("Library grant failed: \(error.localizedDescription)")
         }
         let path = "/private/var/mobile/Library/Preferences/" + domain.fileName
-        var dict: [String: Any] = [:]
-        if let data = FileManager.default.contents(atPath: path),
-           let obj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-           let parsed = obj as? [String: Any] {
-            dict = parsed
+        let url = URL(fileURLWithPath: path)
+        let existing = try StoredFile.readIfPresent(url)
+        var dict = try existing.map { try StoredFile.dictionary($0, at: url) } ?? [:]
+        if captureOriginals {
+            try snapshot(domain, keys: Array(changes.keys), current: dict)
         }
         for (key, value) in changes {
-            if let value { dict[key] = value } else { dict.removeValue(forKey: key) }
+            if let value {
+                dict[key] = value
+            } else {
+                dict.removeValue(forKey: key)
+            }
         }
         guard let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .binary, options: 0) else {
             throw PlistStoreError.io("could not encode \(domain.fileName)")
         }
         do {
-            try data.write(to: URL(fileURLWithPath: path), options: [])
+            try data.write(to: url)
         } catch {
             throw PlistStoreError.io("\(domain.fileName) is not writable: \(error.localizedDescription)")
         }
-        let after = (try? PropertyListSerialization.propertyList(
-            from: (try? Data(contentsOf: URL(fileURLWithPath: path))) ?? Data(),
-            options: [], format: nil) as? [String: Any]) ?? [:]
-        for (key, value) in changes {
-            if value == nil, after[key] != nil {
-                throw PlistStoreError.io("\(key) still present after write")
-            }
-            if value != nil, after[key] == nil {
-                throw PlistStoreError.io("\(key) missing after write")
-            }
+        guard try Data(contentsOf: url) == data else {
+            throw PlistStoreError.io("verification failed: \(domain.fileName)")
         }
         FacetLog.shared.append("[prefs] wrote \(changes.count) key(s) directly to \(domain.fileName) — reboot required")
         log("wrote \(changes.count) key(s) directly to \(domain.fileName) (reboot required)")
@@ -145,15 +163,25 @@ final class PlistStore {
 
     // MARK: - Restore
 
-    /// Removes every key Facet wrote to the domain's real system plist.
-    /// Always returns `true` (reboot required so `cfprefsd` reloads from disk).
+    /// Legacy installations recorded key names only. Preserve their removal
+    /// behavior and restore exact pre-edit values for newly tracked keys.
     @discardableResult
     func restore(_ domain: PlistDomain, log: (String) -> Void) throws -> Bool {
-        let keys = recordedKeys(domain)
-        guard !keys.isEmpty else { return false }
-        var removals: [String: Any?] = [:]
-        for key in keys { removals.updateValue(Optional<Any>.none, forKey: key) }
-        try writeFileFallback(domain, changes: removals, log: log)
+        let saved = try originals(domain)
+        var changes: [String: Any?] = [:]
+        for key in recordedKeys(domain) {
+            changes.updateValue(nil, forKey: key)
+        }
+        for (key, values) in saved {
+            changes.updateValue(values.first, forKey: key)
+        }
+        guard !changes.isEmpty else {
+            return false
+        }
+        try writeFileFallback(domain, changes: changes, captureOriginals: false, log: log)
+        if !saved.isEmpty {
+            try FileManager.default.removeItem(at: snapshotURL(domain))
+        }
         clearRecorded(domain)
         return true
     }
@@ -163,7 +191,8 @@ final class PlistStore {
     func diagnostics() -> String {
         var lines: [String] = ["access: \(accessMethod)"]
         for domain in PlistDomain.allCases {
-            let recorded = recordedKeys(domain)
+            let saved = (try? originals(domain)) ?? [:]
+            let recorded = Set(recordedKeys(domain)).union(saved.keys).sorted()
             lines.append("\(domain.rawValue): written=\(recorded.count)")
             var sample: [String] = []
             for key in recorded.prefix(6) {

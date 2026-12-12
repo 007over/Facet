@@ -14,6 +14,7 @@
 		150A0666401C24DA131ED700 /* IconThemeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3563C1EE5E564BFBB502268E /* IconThemeStore.swift */; };
 		162D4DD89C11AAA36D479027 /* TemporaryExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5CE4760FCE12B3150EE74BE /* TemporaryExport.swift */; };
 		18D14991A74833E2DBD49B8C /* Hotd0g.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E22F74BC6AD00DF4280A611 /* Hotd0g.swift */; };
+		1AD14646B3806056D6BE25FD /* StoredFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = A901B6C8D5B4A624211500AA /* StoredFile.swift */; };
 		296489728F3CF7592698760E /* StatusBar.m in Sources */ = {isa = PBXBuildFile; fileRef = DE98B3D6F973884B75323BBF /* StatusBar.m */; };
 		2E85C5362314676F4E50A8EA /* StatusBarStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5B91F013C23DF0B021F21 /* StatusBarStore.swift */; };
 		33EE1D91A4B2B9490B9C60F1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 5D1894754A3B4CBF02899246 /* Assets.xcassets */; };
@@ -72,6 +73,7 @@
 		8AC828EF10D52AC211E3E3E9 /* AirBeepStartSilence.m4a */ = {isa = PBXFileReference; path = AirBeepStartSilence.m4a; sourceTree = "<group>"; };
 		901F6A907D613DE16D9E2276 /* WalletCardTool.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WalletCardTool.swift; sourceTree = "<group>"; };
 		973EC022838148FEC7718A70 /* Facet.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Facet.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A901B6C8D5B4A624211500AA /* StoredFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoredFile.swift; sourceTree = "<group>"; };
 		AA7B13505F2F47952CFA13D2 /* CardStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardStore.swift; sourceTree = "<group>"; };
 		B52EBF6A79A38293EB9112D5 /* StatusBar.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = StatusBar.h; sourceTree = "<group>"; };
 		B796EC12462A1529BB2971AB /* NeoSpringView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeoSpringView.swift; sourceTree = "<group>"; };
@@ -99,6 +101,7 @@
 				2A322D1426AB51228171DA31 /* SpringBoard.swift */,
 				316DF35F220A66DDD766E1FE /* StatusBarArchive.swift */,
 				32B5B91F013C23DF0B021F21 /* StatusBarStore.swift */,
+				A901B6C8D5B4A624211500AA /* StoredFile.swift */,
 				1097748D7EC9B75715A7F8D0 /* ToneStore.swift */,
 				066D2BAFFD09E14B51B6593B /* WalletCard.swift */,
 			);
@@ -287,6 +290,7 @@
 				AFD4A92BC85BF1E4F412A0E9 /* StatusBarArchive.swift in Sources */,
 				2E85C5362314676F4E50A8EA /* StatusBarStore.swift in Sources */,
 				B8EEBCC5B59155CAA2F743F6 /* StatusBarTool.swift in Sources */,
+				1AD14646B3806056D6BE25FD /* StoredFile.swift in Sources */,
 				162D4DD89C11AAA36D479027 /* TemporaryExport.swift in Sources */,
 				5152D9D83D20B3EE89491009 /* ToneStore.swift in Sources */,
 				8293378A07EAA43AB1863767 /* ToolsView.swift in Sources */,

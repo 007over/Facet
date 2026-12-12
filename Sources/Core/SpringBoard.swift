@@ -190,10 +190,14 @@ final class SpringBoardModel: ObservableObject {
         busy = false
         log = collector.snapshot
         switch result {
-        case .success:
+        case .success(let requiresReboot):
             baseline = desired
-            suggestRespring = true
-            alertMessage = L("Changes written. Refresh SpringBoard to apply them.")
+            suggestRespring = !requiresReboot
+            if requiresReboot {
+                alertMessage = L("Changes written directly to disk. Reboot your device immediately without respringing — cfprefsd ignores disk writes on respring and may overwrite them.")
+            } else {
+                alertMessage = L("Changes written. Refresh SpringBoard to apply them.")
+            }
         case .failure(let error):
             suggestRespring = false
             alertMessage = L("Failed: ") + error.localizedDescription
@@ -224,11 +228,15 @@ final class SpringBoardModel: ObservableObject {
         busy = false
         log = collector.snapshot
         switch result {
-        case .success:
+        case .success(let requiresReboot):
             loaded = false
             await load()
-            suggestRespring = true
-            alertMessage = L("Original preferences restored. Refresh SpringBoard to apply.")
+            suggestRespring = !requiresReboot
+            if requiresReboot {
+                alertMessage = L("Original preferences restored on disk. Reboot your device immediately without respringing so cfprefsd loads the restored file.")
+            } else {
+                alertMessage = L("Original preferences restored. Refresh SpringBoard to apply.")
+            }
         case .failure(let error):
             suggestRespring = false
             alertMessage = L("Failed: ") + error.localizedDescription
