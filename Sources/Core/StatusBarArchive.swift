@@ -220,32 +220,70 @@ enum StatusBarArchive {
         return data(from: cfg)
     }
 
-    /// Reads the carrier names back out of an archive (diagnostics / verification).
-    /// Only the XML form is understood; binary archives return nil.
+    /// Resolve binary UIDs through Foundation without loading SpringBoard classes.
+    /// A valid non-cellular archive has two nil names. A decoding failure returns nil.
     static func carrierNames(from data: Data) -> (primary: String?, secondary: String?)? {
-        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
-              let archive = plist as? [String: Any],
-              let objects = archive["$objects"] as? [Any],
-              let top = archive["$top"] as? [String: Any],
-              let rootRef = top["root"] as? [String: Any],
-              let rootIndex = rootRef["CF$UID"] as? Int,
-              rootIndex < objects.count,
-              let root = objects[rootIndex] as? [String: Any],
-              let dataRef = root["statusBarData"] as? [String: Any],
-              let dataIndex = dataRef["CF$UID"] as? Int,
-              dataIndex < objects.count,
-              let dataObject = objects[dataIndex] as? [String: Any] else { return nil }
-
-        func name(_ key: String) -> String? {
-            guard let ref = dataObject[key] as? [String: Any],
-                  let index = ref["CF$UID"] as? Int,
-                  index < objects.count,
-                  let entry = objects[index] as? [String: Any],
-                  let stringRef = entry["string"] as? [String: Any],
-                  let stringIndex = stringRef["CF$UID"] as? Int,
-                  stringIndex < objects.count else { return nil }
-            return objects[stringIndex] as? String
+        guard let decoder = try? NSKeyedUnarchiver(forReadingFrom: data) else {
+            return nil
         }
-        return (name("cellularEntry"), name("secondaryCellularEntry"))
+        decoder.requiresSecureCoding = true
+        decoder.decodingFailurePolicy = .setErrorAndReturn
+        decoder.setClass(Record.self, forClassName: "_SBSystemStatusStatusBarOverridesArchiveRecord")
+        decoder.setClass(BarData.self, forClassName: "STStatusBarData")
+        decoder.setClass(Cellular.self, forClassName: "STStatusBarDataCellularEntry")
+        let record = decoder.decodeObject(of: Record.self, forKey: NSKeyedArchiveRootObjectKey)
+        decoder.finishDecoding()
+        guard decoder.error == nil, let bar = record?.bar else {
+            return nil
+        }
+        return (bar.primary?.name, bar.secondary?.name)
+    }
+
+    /// Read-only projections keep unrelated entries out of carrier diagnostics.
+    @objc(FacetStatusBarRecord)
+    private final class Record: NSObject, NSSecureCoding {
+        static var supportsSecureCoding: Bool { true }
+
+        let bar: BarData?
+
+        required init?(coder: NSCoder) {
+            bar = coder.decodeObject(of: BarData.self, forKey: "statusBarData")
+        }
+
+        func encode(with coder: NSCoder) {
+            coder.failWithError(CocoaError(.featureUnsupported))
+        }
+    }
+
+    @objc(FacetStatusBarData)
+    private final class BarData: NSObject, NSSecureCoding {
+        static var supportsSecureCoding: Bool { true }
+
+        let primary: Cellular?
+        let secondary: Cellular?
+
+        required init?(coder: NSCoder) {
+            primary = coder.decodeObject(of: Cellular.self, forKey: "cellularEntry")
+            secondary = coder.decodeObject(of: Cellular.self, forKey: "secondaryCellularEntry")
+        }
+
+        func encode(with coder: NSCoder) {
+            coder.failWithError(CocoaError(.featureUnsupported))
+        }
+    }
+
+    @objc(FacetStatusBarCellular)
+    private final class Cellular: NSObject, NSSecureCoding {
+        static var supportsSecureCoding: Bool { true }
+
+        let name: String?
+
+        required init?(coder: NSCoder) {
+            name = coder.decodeObject(of: NSString.self, forKey: "string") as String?
+        }
+
+        func encode(with coder: NSCoder) {
+            coder.failWithError(CocoaError(.featureUnsupported))
+        }
     }
 }
