@@ -232,32 +232,39 @@ final class StatusBarStore {
             }
         }
         if fm.fileExists(atPath: archiveBackupURL.path) {
-            let data = try Data(contentsOf: archiveBackupURL)
-            try restoreArchive(data, log: log)
+            let data = (try? Data(contentsOf: archiveBackupURL)) ?? Data()
+            if data.isEmpty {
+                // On iOS 27+, systemstatusd keeps the active override in memory and
+                // survives NeoSpring. If SpringBoard restarts before a full reboot,
+                // SBSystemStatusStatusBarOverridesArchiver reconciles by writing
+                // systemstatusd's live override back to StatusBarOverrides.archive
+                // (or merging it on top of an empty archive). Remove the archive
+                // here and require an immediate full reboot without respringing.
+                try Hotd0g.remove(archiveFile)
+                log("removed StatusBarOverrides.archive (reboot required; do not respring)")
+            } else {
+                try Hotd0g.writeCreating(archiveFile, data)
+                log("restored original StatusBarOverrides.archive")
+            }
         }
     }
 
-    /// Turning off the final icon must not change the legacy override file
-    /// or create a fresh backup of the currently hidden icon.
+    /// Undo only the active archive. A missing backup must fail before any
+    /// mutation, and only a successfully read empty marker means "no file".
     func restoreIconArchive(log: (String) -> Void) throws {
         let original = try Data(contentsOf: archiveBackupURL)
-        try restoreArchive(original, log: log)
-        let expected: Data? = original.isEmpty ? nil : original
+        let expected: Data?
+        if original.isEmpty {
+            try Hotd0g.remove(archiveFile)
+            expected = nil
+        } else {
+            try Hotd0g.writeCreating(archiveFile, original)
+            expected = original
+        }
         guard try Hotd0g.readOptional(archiveFile) == expected else {
             throw StatusBarStoreError.io(L("verification failed: StatusBarOverrides.archive"))
         }
-    }
-
-    private func restoreArchive(_ data: Data, log: (String) -> Void) throws {
-        // Only the empty backup marker means the archive was originally absent.
-        // systemstatusd can repopulate the archive on respring, so request a reboot.
-        if data.isEmpty {
-            try Hotd0g.remove(archiveFile)
-            log("removed StatusBarOverrides.archive (reboot required; do not respring)")
-        } else {
-            try Hotd0g.writeCreating(archiveFile, data)
-            log("restored original StatusBarOverrides.archive")
-        }
+        log("restored and verified original status bar archive state (reboot required)")
     }
 
     func diagnostics() -> String {
