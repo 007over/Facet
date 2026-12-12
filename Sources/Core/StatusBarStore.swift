@@ -27,6 +27,7 @@ enum StatusBarStoreError: LocalizedError {
 struct StatusBarConfig: Equatable, Codable {
     var carrierOn = false
     var carrier = ""
+    var cellularType = 10
     var secondaryCarrierOn = false
     var secondaryCarrier = ""
     var timeOn = false
@@ -47,6 +48,7 @@ struct StatusBarConfig: Equatable, Codable {
     var hideAlarm = false
     var hideRingerSilence = false
     var hideQuietMode = false
+    var hideBluetooth = false
 
     init() {}
 
@@ -54,6 +56,7 @@ struct StatusBarConfig: Equatable, Codable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         carrierOn = try c.decodeIfPresent(Bool.self, forKey: .carrierOn) ?? false
         carrier = try c.decodeIfPresent(String.self, forKey: .carrier) ?? ""
+        cellularType = try c.decodeIfPresent(Int.self, forKey: .cellularType) ?? 10
         secondaryCarrierOn = try c.decodeIfPresent(Bool.self, forKey: .secondaryCarrierOn) ?? false
         secondaryCarrier = try c.decodeIfPresent(String.self, forKey: .secondaryCarrier) ?? ""
         timeOn = try c.decodeIfPresent(Bool.self, forKey: .timeOn) ?? false
@@ -74,12 +77,13 @@ struct StatusBarConfig: Equatable, Codable {
         hideAlarm = try c.decodeIfPresent(Bool.self, forKey: .hideAlarm) ?? false
         hideRingerSilence = try c.decodeIfPresent(Bool.self, forKey: .hideRingerSilence) ?? false
         hideQuietMode = try c.decodeIfPresent(Bool.self, forKey: .hideQuietMode) ?? false
+        hideBluetooth = try c.decodeIfPresent(Bool.self, forKey: .hideBluetooth) ?? false
     }
 
     var isEmpty: Bool { self == StatusBarConfig() }
 
     var hasHiddenIcons: Bool {
-        hideVPN || hideLocation || hideRotationLock || hideAlarm || hideRingerSilence || hideQuietMode
+        hideVPN || hideLocation || hideRotationLock || hideAlarm || hideRingerSilence || hideQuietMode || hideBluetooth
     }
 
     var hasCarrierName: Bool {

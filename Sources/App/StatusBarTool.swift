@@ -22,6 +22,26 @@ struct StatusBarTool: View {
                     TextField(L("Carrier text"), text: $model.config.secondaryCarrier)
                         .textInputAutocapitalization(.never)
                 }
+                if model.usesArchive {
+                    Picker(L("Network type"), selection: $model.config.cellularType) {
+                        Text("5G").tag(10)
+                        Text("5GA").tag(15)
+                        Text("5G+").tag(11)
+                        Text("5G UW").tag(12)
+                        Text("5G UC").tag(13)
+                        Text("5GE").tag(7)
+                        Text("4G").tag(5)
+                        Text("LTE").tag(6)
+                        Text("LTE-A").tag(8)
+                        Text("LTE+").tag(9)
+                        Text("3G").tag(4)
+                        Text("EDGE").tag(3)
+                        Text("GPRS").tag(2)
+                        Text("1x").tag(1)
+                        Text(L("Satellite")).tag(14)
+                        Text(L("None")).tag(0)
+                    }
+                }
             } header: {
                 Text(L("Carrier"))
             } footer: {
@@ -73,6 +93,7 @@ struct StatusBarTool: View {
                     Toggle(L("Hide Alarm"), isOn: $model.config.hideAlarm)
                     Toggle(L("Hide Silent Bell"), isOn: $model.config.hideRingerSilence)
                     Toggle(L("Hide Focus"), isOn: $model.config.hideQuietMode)
+                    Toggle(L("Hide Bluetooth"), isOn: $model.config.hideBluetooth)
                 }
             }
 

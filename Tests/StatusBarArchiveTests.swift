@@ -42,7 +42,7 @@ enum StatusBarArchiveTests {
 
     private static func checkHiddenIcons() throws {
         let icons: [WritableKeyPath<StatusBarConfig, Bool>] = [
-            \.hideVPN, \.hideLocation, \.hideRotationLock, \.hideAlarm, \.hideRingerSilence, \.hideQuietMode,
+            \.hideVPN, \.hideLocation, \.hideRotationLock, \.hideAlarm, \.hideRingerSilence, \.hideQuietMode, \.hideBluetooth,
         ]
         let empty = StatusBarConfig()
         precondition(!empty.restoresLastHiddenIcon(from: empty))
@@ -77,6 +77,29 @@ enum StatusBarArchiveTests {
         let entries = objects.compactMap { $0 as? [String: Any] }
         precondition(!entries.contains { $0["vpnEntry"] != nil })
         precondition(entries.contains { $0["displayValue"] as? Int == 0 })
+        precondition(entries.contains { $0["type"] as? Int == 10 })
+
+        // Verify cellular network type encoding and clamping (0...15).
+        for (raw, expected) in [(-1, 0), (0, 0), (5, 5), (10, 10), (15, 15), (99, 15)] {
+            var cfg = StatusBarConfig()
+            cfg.carrierOn = true
+            cfg.carrier = "Facet"
+            cfg.cellularType = raw
+            let d = StatusBarArchive.data(from: cfg)!
+            let p = try PropertyListSerialization.propertyList(from: d, format: nil) as! [String: Any]
+            let objs = (p["$objects"] as! [Any]).compactMap { $0 as? [String: Any] }
+            precondition(objs.contains { $0["type"] as? Int == expected && $0["displayValue"] != nil })
+        }
+
+        // Verify Bluetooth entry encodes exact STStatusBarDataBluetoothEntry subclass.
+        var bt = StatusBarConfig()
+        bt.hideBluetooth = true
+        let btData = StatusBarArchive.data(from: bt)!
+        let btPlist = try PropertyListSerialization.propertyList(from: btData, format: nil) as! [String: Any]
+        let btObjs = (btPlist["$objects"] as! [Any]).compactMap { $0 as? [String: Any] }
+        precondition(btObjs.contains { $0["$classname"] as? String == "STStatusBarDataBluetoothEntry" })
+        precondition(btObjs.contains { $0["bluetoothEntry"] != nil })
+        precondition(btObjs.contains { $0["state"] as? Int == 0 && $0["batteryEntry"] != nil && $0["enabled"] as? Bool == false })
     }
 
     private static func check(_ data: Data, primary: String?, secondary: String?) {

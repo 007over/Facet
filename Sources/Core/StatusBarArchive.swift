@@ -73,6 +73,12 @@ enum StatusBarArchive {
         "NSObject",
     ]
 
+    private static let bluetoothChain = [
+        "STStatusBarDataBluetoothEntry",
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
     private static func classDef(_ name: String, _ chain: [String]) -> BPValue {
         .dict([
             ("$classname", .string(name)),
@@ -102,8 +108,9 @@ enum StatusBarArchive {
             return .uid(idx)
         }
 
-        func addCellular(_ carrier: String?, bars: Int?) -> Int {
+        func addCellular(_ carrier: String?, bars: Int?, type: Int = 0) -> Int {
             let clamped = max(0, min(5, bars ?? 4))
+            let clampedType = max(0, min(15, type))
             let textRef: BPValue
             if let carrier, !carrier.isEmpty {
                 textRef = .uid(add(.string(String(carrier.prefix(64)))))
@@ -126,7 +133,7 @@ enum StatusBarArchive {
                 ("status", .int(5)),
                 ("string", textRef),
                 ("suffixString", .uid(0)),
-                ("type", .int(0)),
+                ("type", .int(clampedType)),
                 ("wifiCallingEnabled", .bool(false)),
                 ("$class", classUID("STStatusBarDataCellularEntry", cellularChain)),
             ]
@@ -210,15 +217,27 @@ enum StatusBarArchive {
             return add(.dict(pairs))
         }
 
-        if (config.carrierOn && !config.carrier.isEmpty) || config.gsmOn {
+        func addDisabledBluetoothEntry() -> Int {
+            let pairs: [(String, BPValue)] = [
+                ("batteryEntry", .uid(0)),
+                ("enabled", .bool(false)),
+                ("state", .int(0)),
+                ("$class", classUID("STStatusBarDataBluetoothEntry", bluetoothChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
+        let hasPrimaryCellular = (config.carrierOn && !config.carrier.isEmpty) || config.gsmOn
+        if hasPrimaryCellular {
             let name = config.carrierOn ? config.carrier : nil
             let bars = config.gsmOn ? config.gsmBars : nil
-            dataPairs.append(("cellularEntry", .uid(addCellular(name, bars: bars))))
+            dataPairs.append(("cellularEntry", .uid(addCellular(name, bars: bars, type: config.cellularType))))
         }
         if (config.secondaryCarrierOn && !config.secondaryCarrier.isEmpty) || config.secondaryGsmOn {
             let name = config.secondaryCarrierOn ? config.secondaryCarrier : nil
             let bars = config.secondaryGsmOn ? config.secondaryGsmBars : nil
-            dataPairs.append(("secondaryCellularEntry", .uid(addCellular(name, bars: bars))))
+            let secondaryType = hasPrimaryCellular ? 0 : config.cellularType
+            dataPairs.append(("secondaryCellularEntry", .uid(addCellular(name, bars: bars, type: secondaryType))))
         }
         if config.timeOn && !config.time.isEmpty {
             let entryIdx = addStringEntry(config.time)
@@ -251,6 +270,9 @@ enum StatusBarArchive {
         }
         if config.hideQuietMode {
             dataPairs.append(("quietModeEntry", .uid(addDisabledQuietModeEntry())))
+        }
+        if config.hideBluetooth {
+            dataPairs.append(("bluetoothEntry", .uid(addDisabledBluetoothEntry())))
         }
 
         dataPairs.append(("$class", classUID("STStatusBarData", ["STStatusBarData", "NSObject"])))
