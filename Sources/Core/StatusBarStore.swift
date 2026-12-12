@@ -97,6 +97,13 @@ struct StatusBarConfig: Equatable, Codable {
             || hasHiddenIcons
     }
 
+    /// Only undo an applied icon override. Incomplete text fields must still
+    /// go through validation instead of triggering a restore.
+    func restoresLastHiddenIcon(from previous: StatusBarConfig) -> Bool {
+        previous.hasHiddenIcons && !hasAnyArchiveOverride
+            && !carrierOn && !secondaryCarrierOn && !timeOn && !breadcrumbOn
+    }
+
     func toNative() -> FacetStatusBarConfig {
         var c = FacetStatusBarConfig()
         c.overrideCarrier = carrierOn ? 1 : 0
@@ -247,6 +254,24 @@ final class StatusBarStore {
         }
     }
 
+    /// Undo only the active archive. A missing backup must fail before any
+    /// mutation, and only a successfully read empty marker means "no file".
+    func restoreIconArchive(log: (String) -> Void) throws {
+        let original = try Data(contentsOf: archiveBackupURL)
+        let expected: Data?
+        if original.isEmpty {
+            try Hotd0g.remove(archiveFile)
+            expected = nil
+        } else {
+            try Hotd0g.writeCreating(archiveFile, original)
+            expected = original
+        }
+        guard try Hotd0g.readOptional(archiveFile) == expected else {
+            throw StatusBarStoreError.io(L("verification failed: StatusBarOverrides.archive"))
+        }
+        log("restored and verified original status bar archive state (reboot required)")
+    }
+
     func diagnostics() -> String {
         var lines: [String] = ["signing: " + Hotd0g.signingSummary()]
         lines.append("connect: " + (Hotd0g.connect() ? "ok" : "failed"))
@@ -333,12 +358,25 @@ final class StatusBarModel: ObservableObject {
 
     func apply() async {
         guard !busy else { return }
-        busy = true; busyTitle = L("Applying changes…"); log = []
-        let collector = LineCollector()
         let desired = config
+        let restoringIcons = usesArchive && desired.restoresLastHiddenIcon(from: applied)
+        busy = true
+        busyTitle = restoringIcons ? L("Restoring…") : L("Applying changes…")
+        log = []
+        let collector = LineCollector()
         let result: Result<Void, Error> = await Task.detached(priority: .userInitiated) {
-            do { try StatusBarStore.shared.apply(desired, log: { collector.add($0) }); return .success(()) }
-            catch { collector.add("❌ \(error.localizedDescription)"); return .failure(error) }
+            do {
+                let store = StatusBarStore.shared
+                if restoringIcons {
+                    try store.restoreIconArchive(log: { collector.add($0) })
+                } else {
+                    try store.apply(desired, log: { collector.add($0) })
+                }
+                return .success(())
+            } catch {
+                collector.add("❌ \(error.localizedDescription)")
+                return .failure(error)
+            }
         }.value
         busy = false
         log = collector.snapshot
@@ -346,6 +384,11 @@ final class StatusBarModel: ObservableObject {
         case .success:
             applied = desired
             saveConfig(desired)
+            if restoringIcons {
+                offerRespring = false
+                alertMessage = L("Original status bar restored. Restart your device without refreshing SpringBoard.")
+                return
+            }
             offerRespring = true
             if StatusBarStore.shared.usesArchive {
                 alertMessage = L("Status bar overrides written. Refresh SpringBoard to apply. When restoring later, reboot immediately without respringing.")

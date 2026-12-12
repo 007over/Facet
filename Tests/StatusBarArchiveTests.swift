@@ -5,6 +5,7 @@ import Foundation
 @main
 enum StatusBarArchiveTests {
     static func main() throws {
+        try checkHiddenIcons()
         let names: [String?] = ["Primary", "电信🌏", String(repeating: "星", count: 70), nil]
         let bars: [Int?] = [nil, 0, 4]
         for primary in names {
@@ -37,6 +38,45 @@ enum StatusBarArchiveTests {
         check(xml, primary: nil, secondary: config.secondaryCarrier)
         precondition(StatusBarArchive.carrierNames(from: Data("invalid".utf8)) == nil)
         print("Status bar archive checks passed")
+    }
+
+    private static func checkHiddenIcons() throws {
+        let icons: [WritableKeyPath<StatusBarConfig, Bool>] = [
+            \.hideVPN, \.hideLocation, \.hideRotationLock, \.hideAlarm, \.hideRingerSilence, \.hideQuietMode,
+        ]
+        let empty = StatusBarConfig()
+        precondition(!empty.restoresLastHiddenIcon(from: empty))
+        for icon in icons {
+            var saved = StatusBarConfig()
+            saved[keyPath: icon] = true
+            let previous = try JSONDecoder().decode(StatusBarConfig.self, from: JSONEncoder().encode(saved))
+            precondition(empty.restoresLastHiddenIcon(from: previous))
+            precondition(!saved.restoresLastHiddenIcon(from: previous))
+            for remaining in icons where remaining != icon {
+                var desired = empty
+                desired[keyPath: remaining] = true
+                precondition(!desired.restoresLastHiddenIcon(from: previous))
+            }
+        }
+
+        var previous = StatusBarConfig()
+        previous.hideVPN = true
+        var desired = StatusBarConfig()
+        desired.carrierOn = true
+        precondition(!desired.restoresLastHiddenIcon(from: previous))
+        desired.carrier = "Primary"
+        desired.gsmOn = true
+        desired.gsmBars = 0
+        previous = desired
+        previous.hideVPN = true
+        precondition(!desired.restoresLastHiddenIcon(from: previous))
+        let data = StatusBarArchive.data(from: desired)!
+        check(data, primary: "Primary", secondary: nil)
+        let plist = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String: Any]
+        let objects = plist["$objects"] as! [Any]
+        let entries = objects.compactMap { $0 as? [String: Any] }
+        precondition(!entries.contains { $0["vpnEntry"] != nil })
+        precondition(entries.contains { $0["displayValue"] as? Int == 0 })
     }
 
     private static func check(_ data: Data, primary: String?, secondary: String?) {
