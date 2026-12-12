@@ -362,12 +362,7 @@ struct SkinPreviewSheet: View {
                                     isInteracting = false
                                 }
                         )
-                        .onAppear { viewportSize = vp }
-                        .onChange(of: vp) { newSize in
-                            viewportSize = newSize
-                            offset = clampedOffset(offset, zoom: zoom, viewport: newSize)
-                            lastOffset = offset
-                        }
+                        .onGeometryChange(for: CGSize.self) { $0.size } action: { resizeViewport(to: $0) }
                     }
                     .aspectRatio(cardAspect, contentMode: .fit)
                     .listRowInsets(EdgeInsets())
@@ -451,6 +446,18 @@ struct SkinPreviewSheet: View {
         }
     }
 
+    private func resizeViewport(to size: CGSize) {
+        guard size.width > 0, size.height > 0 else { return }
+        let previous = viewportSize
+        viewportSize = size
+        guard previous.width > 0, previous.height > 0 else { return }
+        // Preserve the crop center when the fixed-aspect preview changes size.
+        let scaled = CGSize(width: offset.width * size.width / previous.width,
+                            height: offset.height * size.height / previous.height)
+        offset = clampedOffset(scaled, zoom: zoom, viewport: size)
+        lastOffset = offset
+    }
+
     private func clampedOffset(_ proposed: CGSize, zoom: CGFloat, viewport: CGSize) -> CGSize {
         guard let img = normalized,
               img.size.width > 0, img.size.height > 0,
@@ -515,8 +522,9 @@ struct BusyOverlay: View {
                 }
             }
             .padding(18)
-            .frame(width: 300, alignment: .leading)
+            .frame(maxWidth: 300, alignment: .leading)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .padding(.horizontal, 16)
         }
     }
 }
