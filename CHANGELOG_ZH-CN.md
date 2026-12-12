@@ -2,6 +2,13 @@
 
 [English](CHANGELOG.md) | 简体中文
 
+## [0.1.5] - 2026-12-12
+
+### 修复
+
+- **紧急修复（状态栏隐藏图标）**：为 `locationEntry`、`quietModeEntry`、`ringerSilenceEntry` 使用系统精确子类（`STStatusBarDataLocationEntry` / `STStatusBarDataQuietModeEntry` / `STStatusBarDataBoolEntry`）编码，修复勾选隐藏定位/专注模式/静音铃铛导致 SpringBoard 崩溃循环进恢复模式的严重问题。
+- **备份与还原加固**：合入 #3（还原前校验备份完整性、按原值保留偏好）与 #4（关闭最后一个隐藏图标时自动恢复原归档）。
+
 ## [0.1.4] - 2026-12-12
 
 ### 新增
