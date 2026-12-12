@@ -1,0 +1,49 @@
+Launched application with com.huami.cardfaceprobe bundle identifier.
+Waiting for the application to terminate…
+2026-12-12 16:34:13.303 CardFaceProbe[2806:758008] Successfully load keyboard extensions
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] ==== CardFaceProbe v2 ====
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] bundle=com.huami.cardfaceprobe system=27.0.1 uid=501 euid=501
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] ==== 1. baseline（什么都不做）====
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] lstat /private/var/mobile = 0 errno=0¿ã:¸ ino=2 mode=711
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe]   list opendir errno=1 Operation not permitted
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] lstat /private/var/mobile/Library = 0 errno=0¿ã:¸ ino=16 mode=755
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe]   list opendir errno=1 Operation not permitted
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe] lstat /private/var/mobile/Library/Passes = 0 errno=0¿ã:¸ ino=43 mode=755
+2026-12-12 16:34:14.127 CardFaceProbe[2806:758021] [probe]   list opendir errno=1 Operation not permitted
+2026-12-12 16:34:14.128 CardFaceProbe[2806:758021] [probe] lstat /private/var/mobile/Library/Passes/Cards = 0 errno=0¿ã:¸ ino=496 mode=755
+2026-12-12 16:34:14.129 CardFaceProbe[2806:758021] [probe]   list opendir errno=1 Operation not permitted
+2026-12-12 16:34:14.129 CardFaceProbe[2806:758021] [probe]   write-file .cardface-probe-baseline.txt → 0 errno=1 Operation not permitted
+2026-12-12 16:34:14.129 CardFaceProbe[2806:758021] [probe]   readback 0 bytes match=0
+2026-12-12 16:34:14.129 CardFaceProbe[2806:758021] [probe]   cleanup → 0
+2026-12-12 16:34:14.129 CardFaceProbe[2806:758021] [probe] ==== 2. hotd0g：Containers / Media ====
+2026-12-12 16:34:14.152 CardFaceProbe[2806:758021] [hotd0g] connected (strategy=0 options=0x0 arity=3 realInterface=1)
+2026-12-12 16:34:14.158 CardFaceProbe[2806:758021] [hotd0g] bootstrap ok (/private/var/mobile/Library/Mobile Documents, handle=4)
+2026-12-12 16:34:14.161 CardFaceProbe[2806:758021] [hotd0g] carrier ready (blob 44 chars)
+2026-12-12 16:34:14.169 CardFaceProbe[2806:758021] [hotd0g] granted /private/var/mobile/Containers (handle=5, resolved=/private/var/mobile/Containers/Shared/AppGroup/1C52D791-90B8-43A8-81C9-FFB87EA31E84/File Provider Storage/../../../..)
+2026-12-12 16:34:14.169 CardFaceProbe[2806:758021] [probe] lease /private/var/mobile/Containers = 5 (ok) resolved=/private/var/mobile/Containers
+2026-12-12 16:34:14.169 CardFaceProbe[2806:758021] [probe]   list: 3 entries: Staging | Shared | Data
+2026-12-12 16:34:14.172 CardFaceProbe[2806:758021] [hotd0g] granted /private/var/mobile/Media (handle=6, resolved=/private/var/mobile/Containers/Shared/AppGroup/1C52D791-90B8-43A8-81C9-FFB87EA31E84/File Provider Storage/../../../../../Media)
+2026-12-12 16:34:14.172 CardFaceProbe[2806:758021] [probe] lease /private/var/mobile/Media = 6 (ok) resolved=/private/var/mobile/Media
+2026-12-12 16:34:14.172 CardFaceProbe[2806:758021] [probe]   list: 17 entries: Podcasts | Downloads | airlift-src-cd30616992b29e7c0f63 | Books | Photos | Deferred | Music | EnhancedAudioSharedKeys
+2026-12-12 16:34:14.172 CardFaceProbe[2806:758021] [probe] ==== 3. hotd0g fid：用 stat 到的 inode 直接申请 ====
+2026-12-12 16:34:14.177 CardFaceProbe[2806:758021] [probe] fid /private/var/mobile ino=2 → handle=-12 0.00s (NSPOSIXErrorDomain 1 未能完成该操作。操作不被允许) resolved=-
+2026-12-12 16:34:14.179 CardFaceProbe[2806:758021] [probe] fid /private/var/mobile/Library ino=16 → handle=7 0.00s (ok) resolved=/private/var/mobile/Library
+2026-12-12 16:34:14.179 CardFaceProbe[2806:758021] [probe]   list: 187 entries: com.apple.private.SensorKit | CoreBrightness | SafariSafeBrowsing | SOS | com.apple.nsurlsessiond-launchd | com.apple.appleaccountd | SyncedPreferences | UserNotifications
+2026-12-12 16:34:14.181 CardFaceProbe[2806:758021] [probe] fid /private/var/mobile/Library/Passes ino=43 → handle=8 0.00s (ok) resolved=/private/var/mobile/Library/Passes
+2026-12-12 16:34:14.181 CardFaceProbe[2806:758021] [probe]   list: 18 entries: NotificationAssets | Cards | WebServiceTasks_v6.archive | NotificationServiceTasks_v6.archive | ObjectSettingsManager.archive | UserNotifications.archive | UbiquitousCards | passes23.sqlite
+2026-12-12 16:34:14.183 CardFaceProbe[2806:758021] [probe] fid /private/var/mobile/Library/Passes/Cards ino=496 → handle=9 0.00s (ok) resolved=/private/var/mobile/Library/Passes/Cards
+2026-12-12 16:34:14.183 CardFaceProbe[2806:758021] [probe]   list: 18 entries: CzykbJFP+IMP4fmbMdl0sf4sWCk=.cache | xV6feQeDuofyGJCojoO3P9fWlaM=.cache | ECLr6D+sXo0eHwNlrX7Oovr9ZzY=.pkpass | xV6feQeDuofyGJCojoO3P9fWlaM=.pkpass | VMhKOcEnge8bbmYC6GJCYHRbhgM=.pkpass | E9iYLTlVpRBNyv3JiV32hyflp30=.pkpass | 5x3oovkQJ8CTpK8e37VlXPV3GkA=.cache | E9iYLTlVpRBNyv3JiV32hyflp30=.cache
+2026-12-12 16:34:14.189 CardFaceProbe[2806:758021] [probe] ==== 4. fid 探测 inode 1..8（只求方法/错误）====
+2026-12-12 16:34:14.190 CardFaceProbe[2806:758021] [probe] fid 1 → -12 method=NSFileProviderErrorDomain -1005 该文件不存在。 resolved=-
+2026-12-12 16:34:14.190 CardFaceProbe[2806:758021] [probe] fid 2 → -12 method=NSPOSIXErrorDomain 1 未能完成该操作。操作不被允许 resolved=-
+2026-12-12 16:34:14.191 CardFaceProbe[2806:758021] [probe] fid 3 → -12 method=NSPOSIXErrorDomain 1 未能完成该操作。操作不被允许 resolved=-
+2026-12-12 16:34:14.191 CardFaceProbe[2806:758021] [probe] fid 4 → -12 method=NSFileProviderErrorDomain -1005 该文件不存在。 resolved=-
+2026-12-12 16:34:14.191 CardFaceProbe[2806:758021] [probe] fid 5 → -12 method=NSFileProviderErrorDomain -1005 该文件不存在。 resolved=-
+2026-12-12 16:34:14.192 CardFaceProbe[2806:758021] [probe] fid 6 → -12 method=NSPOSIXErrorDomain 1 未能完成该操作。操作不被允许 resolved=-
+2026-12-12 16:34:14.192 CardFaceProbe[2806:758021] [probe] fid 7 → -12 method=NSFileProviderErrorDomain -1005 该文件不存在。 resolved=-
+2026-12-12 16:34:14.193 CardFaceProbe[2806:758021] [probe] fid 8 → -12 method=NSFileProviderErrorDomain -1005 该文件不存在。 resolved=-
+2026-12-12 16:34:14.193 CardFaceProbe[2806:758021] [probe] ==== 5. 用 fid 租约读写 Passes/Cards ====
+2026-12-12 16:34:14.375 CardFaceProbe[2806:758021] [probe] lease /private/var/mobile/Library/Passes/Cards = -20 (fid: inode not reachable (walk failed)) resolved=(null)
+2026-12-12 16:34:14.375 CardFaceProbe[2806:758021] [probe] ==== done ====
+2026-12-12 16:34:14.376 CardFaceProbe[2806:758021] [probe] report → /var/mobile/Containers/Data/Application/180661DB-0C46-4ED5-B231-D63E31A2B67B/Documents/probe2.txt
+App terminated due to signal 9.

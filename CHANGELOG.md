@@ -1,0 +1,17 @@
+# Changelog
+
+English | [简体中文](CHANGELOG_ZH-CN.md)
+
+## [0.1.0] - 2026-12-12
+
+Initial public release of **Facet**.
+
+### Added
+
+- **Wallet Card Face**: list `.pkpass` artwork, card detail page with backup history and one-tap original restore, and interactive drag/pinch-to-zoom crop (`1536×969`) with automatic cache invalidation.
+- **Status Bar**: override carrier name (dual-SIM), cellular bars, clock text, battery percentage, and Wi-Fi bars via `StatusBarOverrides.archive` (iOS 27+) or `statusBarOverrides` (iOS 16–26), with iOS 27 restore-reboot protection.
+- **SpringBoard / Global Preferences**: `.GlobalPreferences.plist` toggles (build version in status bar, freeze Clock second hand, Metal HUD, accessory developer mode) with NeoSpring refresh.
+- **Call Recording Tones**: silent replacement for call recording disclosure tones with automatic backup and restore.
+- **NeoSpring**: built-in WebKit-based SpringBoard refresh.
+- **Localization**: English, Simplified Chinese, and Traditional Chinese.
+- **Diagnostics**: built-in log viewer and signing/channel diagnostics.

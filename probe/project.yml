@@ -1,0 +1,23 @@
+name: CardFaceProbe
+options:
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  CardFaceProbe:
+    type: application
+    platform: iOS
+    sources:
+      - path: main.m
+      - path: ../Sources/Access
+    settings:
+      base:
+        PRODUCT_NAME: CardFaceProbe
+        PRODUCT_BUNDLE_IDENTIFIER: com.huami.cardfaceprobe
+        INFOPLIST_FILE: Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        CLANG_ENABLE_OBJC_ARC: YES
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        CODE_SIGN_IDENTITY: ""
+        GENERATE_INFOPLIST_FILE: NO

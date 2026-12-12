@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- com.apple.developer.siri is OPTIONAL.
+	     Present  → Facet makes one gated control call to verify the XPC link.
+	     Absent   → the shim skips that call and goes straight to the ungated
+	                resolveBookmarkData path, which is what WCLab relies on.
+	     Add <key>com.apple.developer.siri</key><true/> here only if the signing
+	     certificate and profile actually carry the entitlement. -->
+</dict>
+</plist>

@@ -1,0 +1,251 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+//  StatusBarArchive.swift
+//  iOS 27+ ``StatusBarOverrides.archive`` writer.
+//
+//  Starting with iOS 27 SpringBoard reads an NSKeyedArchiver binary plist from
+//  /var/mobile/Library/SpringBoard/StatusBarOverrides.archive via
+//  SBSystemStatusStatusBarOverridesArchiver, storing an
+//  _SBSystemStatusStatusBarOverridesArchiveRecord whose statusBarData is a full
+//  STStatusBarData (cellular, clock, battery, Wi-Fi, back navigation).
+//
+//  The archive must be a *binary* plist: the same graph as XML unarchives the
+//  strings fine but SpringBoard normalises its numeric fields to 0.
+//
+//  Layout and defaults follow iOS 27 SystemStatus.framework & GoldensHQ/GoldenNugget.
+//
+
+import Foundation
+
+enum StatusBarArchive {
+    static let path = "/private/var/mobile/Library/SpringBoard/StatusBarOverrides.archive"
+
+    private static let cellularChain = [
+        "STStatusBarDataCellularEntry",
+        "STStatusBarDataNetworkEntry",
+        "STStatusBarDataIntegerEntry",
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
+    private static let wifiChain = [
+        "STStatusBarDataWifiEntry",
+        "STStatusBarDataNetworkEntry",
+        "STStatusBarDataIntegerEntry",
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
+    private static let batteryChain = [
+        "STStatusBarDataBatteryEntry",
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
+    private static let stringChain = [
+        "STStatusBarDataStringEntry",
+        "STStatusBarDataEntry",
+        "NSObject",
+    ]
+
+    private static func classDef(_ name: String, _ chain: [String]) -> BPValue {
+        .dict([
+            ("$classname", .string(name)),
+            ("$classes", .array(chain.map { .string($0) })),
+        ])
+    }
+
+    /// Builds the binary archive from a full `StatusBarConfig`.
+    static func data(from config: StatusBarConfig) -> Data? {
+        var objects: [BPValue] = [.string("$null")]
+        func add(_ value: BPValue) -> Int {
+            objects.append(value)
+            return objects.count - 1
+        }
+
+        var dataPairs: [(String, BPValue)] = []
+        var rootPairs: [(String, BPValue)] = []
+        let rootIndex = add(.dict([]))
+        let dataIndex = add(.dict([]))
+        rootPairs.append(("statusBarData", .uid(dataIndex)))
+
+        var classCache: [String: Int] = [:]
+        func classUID(_ name: String, _ chain: [String]) -> BPValue {
+            if let existing = classCache[name] { return .uid(existing) }
+            let idx = add(classDef(name, chain))
+            classCache[name] = idx
+            return .uid(idx)
+        }
+
+        func addCellular(_ carrier: String?, bars: Int?) -> Int {
+            let clamped = max(0, min(5, bars ?? 4))
+            let textRef: BPValue
+            if let carrier, !carrier.isEmpty {
+                textRef = .uid(add(.string(String(carrier.prefix(64)))))
+            } else {
+                textRef = .uid(0)
+            }
+            let pairs: [(String, BPValue)] = [
+                ("badgeString", .uid(0)),
+                ("callForwardingEnabled", .bool(false)),
+                ("crossfadeString", textRef),
+                ("displayRawValue", .bool(false)),
+                ("displayValue", .int(clamped)),
+                ("enabled", .bool(true)),
+                ("isBootstrapCellular", .bool(false)),
+                ("lowDataModeActive", .bool(false)),
+                ("numberSharingState", .int(0)),
+                ("rawValue", .int(clamped)),
+                ("showsSOSWhenDisabled", .bool(false)),
+                ("sosAvailable", .bool(false)),
+                ("status", .int(5)),
+                ("string", textRef),
+                ("suffixString", .uid(0)),
+                ("type", .int(0)),
+                ("wifiCallingEnabled", .bool(false)),
+                ("$class", classUID("STStatusBarDataCellularEntry", cellularChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
+        func addStringEntry(_ text: String) -> Int {
+            let textIndex = add(.string(String(text.prefix(64))))
+            let pairs: [(String, BPValue)] = [
+                ("enabled", .bool(true)),
+                ("stringValue", .uid(textIndex)),
+                ("$class", classUID("STStatusBarDataStringEntry", stringChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
+        func addBattery(_ percent: Int) -> Int {
+            let clamped = max(0, min(100, percent))
+            let pairs: [(String, BPValue)] = [
+                ("capacity", .int(clamped)),
+                ("detailString", .uid(0)),
+                ("enabled", .bool(true)),
+                ("prominentlyShowsDetailString", .bool(false)),
+                ("saverModeActive", .bool(false)),
+                ("state", .int(0)),
+                ("$class", classUID("STStatusBarDataBatteryEntry", batteryChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
+        func addWifi(_ bars: Int) -> Int {
+            let clamped = max(0, min(3, bars))
+            let pairs: [(String, BPValue)] = [
+                ("displayRawValue", .bool(false)),
+                ("displayValue", .int(clamped)),
+                ("enabled", .bool(true)),
+                ("lowDataModeActive", .bool(false)),
+                ("rawValue", .int(clamped)),
+                ("status", .int(5)),
+                ("string", .uid(0)),
+                ("type", .int(0)),
+                ("$class", classUID("STStatusBarDataWifiEntry", wifiChain)),
+            ]
+            return add(.dict(pairs))
+        }
+
+        if (config.carrierOn && !config.carrier.isEmpty) || config.gsmOn {
+            let name = config.carrierOn ? config.carrier : nil
+            let bars = config.gsmOn ? config.gsmBars : nil
+            dataPairs.append(("cellularEntry", .uid(addCellular(name, bars: bars))))
+        }
+        if (config.secondaryCarrierOn && !config.secondaryCarrier.isEmpty) || config.secondaryGsmOn {
+            let name = config.secondaryCarrierOn ? config.secondaryCarrier : nil
+            let bars = config.secondaryGsmOn ? config.secondaryGsmBars : nil
+            dataPairs.append(("secondaryCellularEntry", .uid(addCellular(name, bars: bars))))
+        }
+        if config.timeOn && !config.time.isEmpty {
+            let entryIdx = addStringEntry(config.time)
+            dataPairs.append(("timeEntry", .uid(entryIdx)))
+            dataPairs.append(("shortTimeEntry", .uid(entryIdx)))
+        }
+        if config.batteryOn {
+            dataPairs.append(("mainBatteryEntry", .uid(addBattery(config.battery))))
+        }
+        if config.wifiOn {
+            dataPairs.append(("wifiEntry", .uid(addWifi(config.wifiBars))))
+        }
+        if config.breadcrumbOn && !config.breadcrumb.isEmpty {
+            dataPairs.append(("backNavigationEntry", .uid(addStringEntry(config.breadcrumb))))
+        }
+
+        dataPairs.append(("$class", classUID("STStatusBarData", ["STStatusBarData", "NSObject"])))
+        objects[dataIndex] = .dict(dataPairs)
+
+        let setClass = classUID("NSSet", ["NSSet", "NSObject"])
+        rootPairs.append(("suppressedBackgroundActivityIdentifiers",
+                          .uid(add(.dict([
+                            ("$class", setClass),
+                            ("NS.objects", .array([])),
+                          ])))))
+        rootPairs.append(("$class", classUID(
+            "_SBSystemStatusStatusBarOverridesArchiveRecord",
+            ["_SBSystemStatusStatusBarOverridesArchiveRecord", "NSObject"])))
+        objects[rootIndex] = .dict(rootPairs)
+
+        let archive = BPValue.dict([
+            ("$archiver", .string("NSKeyedArchiver")),
+            ("$version", .int(100000)),
+            ("$top", .dict([("root", .uid(rootIndex))])),
+            ("$objects", .array(objects)),
+        ])
+        let encoded = BinaryPlist.encode(archive)
+        return encoded.isEmpty ? nil : encoded
+    }
+
+    /// Convenience builder for carrier-only overrides (used by selftests).
+    static func data(primaryCarrier: String?, secondaryCarrier: String?,
+                     primaryBars: Int?, secondaryBars: Int?) -> Data? {
+        var cfg = StatusBarConfig()
+        if let primaryCarrier, !primaryCarrier.isEmpty {
+            cfg.carrierOn = true
+            cfg.carrier = primaryCarrier
+        }
+        if let secondaryCarrier, !secondaryCarrier.isEmpty {
+            cfg.secondaryCarrierOn = true
+            cfg.secondaryCarrier = secondaryCarrier
+        }
+        if let primaryBars {
+            cfg.gsmOn = true
+            cfg.gsmBars = primaryBars
+        }
+        if let secondaryBars {
+            cfg.secondaryGsmOn = true
+            cfg.secondaryGsmBars = secondaryBars
+        }
+        return data(from: cfg)
+    }
+
+    /// Reads the carrier names back out of an archive (diagnostics / verification).
+    /// Only the XML form is understood; binary archives return nil.
+    static func carrierNames(from data: Data) -> (primary: String?, secondary: String?)? {
+        guard let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
+              let archive = plist as? [String: Any],
+              let objects = archive["$objects"] as? [Any],
+              let top = archive["$top"] as? [String: Any],
+              let rootRef = top["root"] as? [String: Any],
+              let rootIndex = rootRef["CF$UID"] as? Int,
+              rootIndex < objects.count,
+              let root = objects[rootIndex] as? [String: Any],
+              let dataRef = root["statusBarData"] as? [String: Any],
+              let dataIndex = dataRef["CF$UID"] as? Int,
+              dataIndex < objects.count,
+              let dataObject = objects[dataIndex] as? [String: Any] else { return nil }
+
+        func name(_ key: String) -> String? {
+            guard let ref = dataObject[key] as? [String: Any],
+                  let index = ref["CF$UID"] as? Int,
+                  index < objects.count,
+                  let entry = objects[index] as? [String: Any],
+                  let stringRef = entry["string"] as? [String: Any],
+                  let stringIndex = stringRef["CF$UID"] as? Int,
+                  stringIndex < objects.count else { return nil }
+            return objects[stringIndex] as? String
+        }
+        return (name("cellularEntry"), name("secondaryCellularEntry"))
+    }
+}

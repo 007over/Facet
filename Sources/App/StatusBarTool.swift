@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+//  StatusBarTool.swift
+//
+
+import SwiftUI
+
+struct StatusBarTool: View {
+    @EnvironmentObject private var model: StatusBarModel
+    @EnvironmentObject private var app: AppModel
+
+    var body: some View {
+        List {
+            Section {
+                Toggle(L("Carrier name"), isOn: $model.config.carrierOn)
+                if model.config.carrierOn {
+                    TextField(L("Carrier text"), text: $model.config.carrier)
+                        .textInputAutocapitalization(.never)
+                }
+                Toggle(L("Second SIM name"), isOn: $model.config.secondaryCarrierOn)
+                if model.config.secondaryCarrierOn {
+                    TextField(L("Carrier text"), text: $model.config.secondaryCarrier)
+                        .textInputAutocapitalization(.never)
+                }
+            } header: {
+                Text(L("Carrier"))
+            } footer: {
+                Text(L("Override the cellular name shown in the status bar. The second SIM only appears on a dual-SIM device."))
+            }
+
+            Section {
+                Toggle(L("Clock text"), isOn: $model.config.timeOn)
+                if model.config.timeOn {
+                    TextField(L("Clock text"), text: $model.config.time)
+                }
+            }
+
+            Section {
+                Toggle(L("Battery percentage"), isOn: $model.config.batteryOn)
+                if model.config.batteryOn {
+                    Stepper(value: $model.config.battery, in: 0...100) {
+                        LabeledContent(L("Shown value"), value: "\(model.config.battery)%")
+                    }
+                }
+            }
+
+            Section {
+                Toggle(L("Cellular bars"), isOn: $model.config.gsmOn)
+                if model.config.gsmOn {
+                    Stepper(value: $model.config.gsmBars, in: 0...4) {
+                        LabeledContent(L("Bars"), value: "\(model.config.gsmBars)")
+                    }
+                }
+                Toggle(L("Second SIM bars"), isOn: $model.config.secondaryGsmOn)
+                if model.config.secondaryGsmOn {
+                    Stepper(value: $model.config.secondaryGsmBars, in: 0...4) {
+                        LabeledContent(L("Bars"), value: "\(model.config.secondaryGsmBars)")
+                    }
+                }
+                Toggle(L("Wi-Fi bars"), isOn: $model.config.wifiOn)
+                if model.config.wifiOn {
+                    Stepper(value: $model.config.wifiBars, in: 0...3) {
+                        LabeledContent(L("Bars"), value: "\(model.config.wifiBars)")
+                    }
+                }
+            }
+
+            Section {
+                if model.hasBackup {
+                    Button(role: .destructive) {
+                        Task { await model.restoreOriginal() }
+                    } label: {
+                        Label(L("Restore original status bar"), systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(model.busy)
+                }
+            }
+        }
+        .navigationTitle(L("Status Bar"))
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button(L("Apply")) { Task { await model.apply() } }
+                    .fontWeight(.semibold)
+                    .disabled(model.busy || !model.dirty)
+            }
+        }
+        .overlay { if model.busy { BusyOverlay(title: model.busyTitle, log: model.log) } }
+        .animation(.easeInOut(duration: 0.18), value: model.busy)
+        .alert(Brand.name, isPresented: Binding(
+            get: { model.alertMessage != nil },
+            set: { if !$0 { model.alertMessage = nil } }
+        )) {
+            if model.offerRespring {
+                Button(L("Refresh SpringBoard")) { model.alertMessage = nil; model.offerRespring = false; app.respring() }
+                Button(L("Later"), role: .cancel) { model.alertMessage = nil; model.offerRespring = false }
+            } else {
+                Button(L("OK")) { model.alertMessage = nil }
+            }
+        } message: {
+            Text(model.alertMessage ?? "")
+        }
+    }
+}

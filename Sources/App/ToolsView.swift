@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//
+//  ToolsView.swift
+//  The Tools home: one row per tool.
+//
+
+import SwiftUI
+
+struct ToolsView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        List {
+            Section(L("Wallet")) {
+                NavigationLink {
+                    WalletCardTool()
+                } label: {
+                    ToolRow(icon: "creditcard", tint: .green,
+                            title: L("Wallet Card Face"),
+                            detail: L("Replace pass artwork"))
+                }
+            }
+
+            Section(L("System")) {
+                NavigationLink {
+                    StatusBarTool()
+                } label: {
+                    ToolRow(icon: "cellularbars", tint: .blue,
+                            title: L("Status Bar"),
+                            detail: L("Carrier, battery and bars (dual-SIM)"))
+                }
+                NavigationLink {
+                    SpringBoardTool()
+                } label: {
+                    ToolRow(icon: "switch.2", tint: .indigo,
+                            title: L("SpringBoard Tweaks"),
+                            detail: L("Hidden preference toggles"))
+                }
+                NavigationLink {
+                    CallToneTool()
+                } label: {
+                    ToolRow(icon: "phone.badge.waveform", tint: .orange,
+                            title: L("Call Recording Tones"),
+                            detail: L("Silence the disclosure beeps"))
+                }
+            }
+
+            Section {
+                Button {
+                    model.respring()
+                } label: {
+                    ToolRow(icon: "arrow.triangle.2.circlepath", tint: .purple,
+                            title: L("Refresh SpringBoard"),
+                            detail: L("Reload the home screen to apply system changes"))
+                }
+                NavigationLink {
+                    LogView()
+                } label: {
+                    ToolRow(icon: "text.alignleft", tint: .gray,
+                            title: L("Session Log"),
+                            detail: L("What each operation did"))
+                }
+            }
+        }
+        .navigationTitle(Brand.name)
+    }
+}
+
+struct ToolRow: View {
+    let icon: String
+    let tint: Color
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(tint, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).foregroundStyle(.primary)
+                Text(detail).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
