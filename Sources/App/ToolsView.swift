@@ -30,6 +30,13 @@ struct ToolsView: View {
                             detail: L("Replace icons & auto-hide originals"))
                 }
                 NavigationLink {
+                    BadgeTool()
+                } label: {
+                    ToolRow(icon: "app.badge", tint: .red,
+                            title: L("App Badges"),
+                            detail: L("Customize or clear Home Screen red badges"))
+                }
+                NavigationLink {
                     StatusBarTool()
                 } label: {
                     ToolRow(icon: "cellularbars", tint: .blue,
@@ -37,10 +44,17 @@ struct ToolsView: View {
                             detail: L("Carrier, battery and bars (dual-SIM)"))
                 }
                 NavigationLink {
-                    SpringBoardTool()
+                    SpringBoardTool(domains: [.camera], titleKey: "Camera")
+                } label: {
+                    ToolRow(icon: "camera.aperture", tint: .teal,
+                            title: L("Camera"),
+                            detail: L("Hidden camera switches"))
+                }
+                NavigationLink {
+                    SpringBoardTool(domains: [.springboard, .globalPreferences], titleKey: "System Tweaks")
                 } label: {
                     ToolRow(icon: "switch.2", tint: .indigo,
-                            title: L("SpringBoard Tweaks"),
+                            title: L("System Tweaks"),
                             detail: L("Hidden preference toggles"))
                 }
                 NavigationLink {

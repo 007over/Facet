@@ -9,6 +9,7 @@ import Foundation
 enum PlistDomain: String, CaseIterable {
     case springboard = "com.apple.springboard"
     case globalPreferences = ".GlobalPreferences"
+    case camera = "com.apple.camera"
 
     var fileName: String { rawValue + ".plist" }
 }

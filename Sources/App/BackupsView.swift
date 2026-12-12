@@ -38,10 +38,21 @@ struct BackupsView: View {
                 }
             }
 
-            if springboard.hasBackup {
-                Section(L("SpringBoard Tweaks")) {
+            if springboard.hasBackup(for: [.camera]) {
+                Section(L("Camera")) {
                     Button {
-                        Task { await springboard.restoreOriginal() }
+                        Task { await springboard.restoreOriginal(domains: [.camera]) }
+                    } label: {
+                        Label(L("Restore original preferences"), systemImage: "arrow.uturn.backward")
+                    }
+                    .disabled(springboard.busy)
+                }
+            }
+
+            if springboard.hasBackup(for: [.springboard, .globalPreferences]) {
+                Section(L("System Tweaks")) {
+                    Button {
+                        Task { await springboard.restoreOriginal(domains: [.springboard, .globalPreferences]) }
                     } label: {
                         Label(L("Restore original preferences"), systemImage: "arrow.uturn.backward")
                     }

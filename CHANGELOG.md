@@ -2,6 +2,14 @@
 
 English | [简体中文](CHANGELOG_ZH-CN.md)
 
+## [0.1.8] - 2026-12-13
+
+### Added
+
+- **App Badges**: customize Home Screen red notification badges (any number or text) or clear all badges at once.
+- **System Tweaks**: renamed from SpringBoard Tweaks and added **Show seconds in system time (`HH:mm:ss`)** with force-restart guidance.
+- **Camera**: added a dedicated Camera tool with verified native switches (Live histogram, Telephoto zoom PIP, Viewfinder pro indicators / shutter speed / white balance, Dual front & rear video).
+
 ## [0.1.7] - 2026-12-12
 
 ### Added

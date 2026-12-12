@@ -12,6 +12,7 @@ struct FacetApp: App {
     @StateObject private var statusBar = StatusBarModel()
     @StateObject private var tones = ToneModel()
     @StateObject private var iconTheme = IconThemeModel()
+    @StateObject private var badges = BadgeModel()
 
     var body: some Scene {
         WindowGroup {
@@ -21,6 +22,7 @@ struct FacetApp: App {
                 .environmentObject(statusBar)
                 .environmentObject(tones)
                 .environmentObject(iconTheme)
+                .environmentObject(badges)
         }
     }
 }

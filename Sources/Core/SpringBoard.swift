@@ -25,13 +25,17 @@ struct SBTweak: Identifiable {
     /// Bound with BSDefaultDomainOptionInternalOnly (0x4) in iOS 27 SpringBoardFoundation;
     /// ignored on customer builds unless internal UI is enabled.
     var internalOnly: Bool = false
+    /// Optional non-boolean value to write when toggled on (nil writes `true`).
+    var onValue: Any? = nil
+    /// Companion boolean keys in the same domain toggled alongside `key`.
+    var companionKeys: [String] = []
 
     var id: String { key }
 }
 
 enum SBCatalog {
     static let groups: [String] = [
-        "Dynamic Island", "Lock Screen", "Power", "Status Bar", "Developer",
+        "Dynamic Island", "Lock Screen", "Power", "Status Bar", "Camera", "Developer",
     ]
 
     static let tweaks: [SBTweak] = [
@@ -69,12 +73,37 @@ enum SBCatalog {
                 titleKey: "Hide low power alerts",
                 detailKey: "Hides the low-battery prompts. It does not turn on Low Power Mode."),
         // Status Bar
+        SBTweak(key: "AppleICUTimeFormatStrings", domain: .globalPreferences, group: "Status Bar",
+                titleKey: "Show seconds in system time (HH:mm:ss)",
+                detailKey: "Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying.",
+                onValue: ["1": "HH:mm:ss", "2": "HH:mm:ss"]),
         SBTweak(key: "UIStatusBarShowBuildVersion", domain: .globalPreferences, group: "Status Bar",
                 titleKey: "Show build number in the status bar",
                 detailKey: "Replaces the status-bar clock area with the system build number."),
         SBTweak(key: "SBDisableClockIconSecondsHand", domain: .globalPreferences, group: "Status Bar",
                 titleKey: "Freeze the Clock icon second hand",
                 detailKey: "Stops the live second hand on the Clock app icon."),
+        // Camera (verified customer-build preferences in com.apple.camera.plist)
+        SBTweak(key: "CAMUserPreferenceEnableHistogram", domain: .camera, group: "Camera",
+                titleKey: "Live histogram",
+                detailKey: "Shows a real-time luminance/color histogram in the Camera viewfinder.",
+                companionKeys: ["CAMFeatureDevelopmentEnableHistogram"]),
+        SBTweak(key: "CAMUserPreferenceEnableZoomPIP", domain: .camera, group: "Camera",
+                titleKey: "Telephoto zoom PIP",
+                detailKey: "Shows a corner framing preview window when zoomed in."),
+        SBTweak(key: "CAMUserPreferenceEnableCaptureIndicators", domain: .camera, group: "Camera",
+                titleKey: "Viewfinder pro indicators",
+                detailKey: "Enables top-bar capture indicators in the Camera viewfinder.",
+                companionKeys: ["CAMFeatureDevelopmentCaptureIndicatorsSupported"]),
+        SBTweak(key: "CAMUserPreferenceAlwaysShowExposureDurationIndicator", domain: .camera, group: "Camera",
+                titleKey: "Always show shutter speed",
+                detailKey: "Keeps the live exposure duration visible in the viewfinder."),
+        SBTweak(key: "CAMUserPreferenceAlwaysShowWhiteBalanceIndicator", domain: .camera, group: "Camera",
+                titleKey: "Always show white balance",
+                detailKey: "Keeps the live white balance visible in the viewfinder."),
+        SBTweak(key: "CAMUserPreferenceEnableFrontRearSimultaneousVideo", domain: .camera, group: "Camera",
+                titleKey: "Dual front & rear video",
+                detailKey: "Enables simultaneous front and rear video recording in Camera."),
         // Developer
         SBTweak(key: "MetalForceHudEnabled", domain: .globalPreferences, group: "Developer",
                 titleKey: "Metal performance HUD",
@@ -93,12 +122,25 @@ enum SBCatalog {
     }
 
     static var availableTweaks: [SBTweak] {
-        springboardDomainWritable ? tweaks : tweaks.filter { $0.domain == .globalPreferences }
+        springboardDomainWritable ? tweaks : tweaks.filter { $0.domain != .springboard }
     }
 
     static var availableGroups: [String] {
         let active = Set(availableTweaks.map(\.group))
         return groups.filter { active.contains($0) }
+    }
+
+    static func availableTweaks(for domains: Set<PlistDomain>) -> [SBTweak] {
+        availableTweaks.filter { domains.contains($0.domain) }
+    }
+
+    static func availableGroups(for domains: Set<PlistDomain>) -> [String] {
+        let active = Set(availableTweaks(for: domains).map(\.group))
+        return groups.filter { active.contains($0) }
+    }
+
+    static func tweaks(in group: String, domains: Set<PlistDomain>) -> [SBTweak] {
+        availableTweaks(for: domains).filter { $0.group == group }
     }
 
     static func tweaks(in group: String) -> [SBTweak] {
@@ -128,7 +170,15 @@ final class SpringBoardModel: ObservableObject {
     var accessMethod: String { PlistStore.shared.accessMethod }
     var hasBackup: Bool { PlistDomain.allCases.contains { PlistStore.shared.hasBackup($0) } }
 
+    func hasBackup(for domains: Set<PlistDomain>) -> Bool {
+        domains.contains { PlistStore.shared.hasBackup($0) }
+    }
+
     var dirty: Bool { state != baseline }
+
+    func isDirty(for domains: Set<PlistDomain>) -> Bool {
+        SBCatalog.availableTweaks(for: domains).contains { state[$0.key] != baseline[$0.key] }
+    }
 
     func load() async {
         guard !loaded else { return }
@@ -139,7 +189,11 @@ final class SpringBoardModel: ObservableObject {
             for domain in activeDomains {
                 let dict = store.dictionary(for: domain)
                 for tweak in SBCatalog.tweaks(for: domain) {
-                    result[tweak.key] = (dict[tweak.key] as? Bool) ?? false
+                    if tweak.onValue != nil {
+                        result[tweak.key] = dict[tweak.key] != nil
+                    } else {
+                        result[tweak.key] = (dict[tweak.key] as? Bool) ?? false
+                    }
                 }
             }
             return result
@@ -150,7 +204,7 @@ final class SpringBoardModel: ObservableObject {
         FacetLog.shared.append("[springboard] loaded \(snapshot.count) toggles from system plists")
     }
 
-    func apply() async {
+    func apply(domains: Set<PlistDomain> = Set(PlistDomain.allCases)) async {
         guard !busy else { return }
         busy = true
         busyTitle = L("Applying changes…")
@@ -159,19 +213,26 @@ final class SpringBoardModel: ObservableObject {
         let desired = state
         let base = baseline
         let store = PlistStore.shared
+        let targetDomains = PlistDomain.allCases.filter { domains.contains($0) }
 
         let result: Result<Bool, Error> = await Task.detached(priority: .userInitiated) {
             do {
                 var usedFallback = false
-                for domain in PlistDomain.allCases {
+                for domain in targetDomains {
                     var changes: [String: Any?] = [:]
                     for tweak in SBCatalog.tweaks(for: domain) where desired[tweak.key] != base[tweak.key] {
                         // updateValue keeps an explicit nil in the dictionary; a
                         // plain subscript assignment of nil would drop the key.
                         if desired[tweak.key] == true {
-                            changes.updateValue(true, forKey: tweak.key)
+                            changes.updateValue(tweak.onValue ?? true, forKey: tweak.key)
+                            for extra in tweak.companionKeys {
+                                changes.updateValue(true, forKey: extra)
+                            }
                         } else {
                             changes.updateValue(Optional<Any>.none, forKey: tweak.key)
+                            for extra in tweak.companionKeys {
+                                changes.updateValue(Optional<Any>.none, forKey: extra)
+                            }
                         }
                     }
                     if !changes.isEmpty {
@@ -191,7 +252,9 @@ final class SpringBoardModel: ObservableObject {
         log = collector.snapshot
         switch result {
         case .success(let requiresReboot):
-            baseline = desired
+            for tweak in SBCatalog.availableTweaks(for: domains) {
+                baseline[tweak.key] = desired[tweak.key]
+            }
             suggestRespring = !requiresReboot
             if requiresReboot {
                 alertMessage = L("Changes written directly to disk. Reboot your device immediately without respringing — cfprefsd ignores disk writes on respring and may overwrite them.")
@@ -204,17 +267,18 @@ final class SpringBoardModel: ObservableObject {
         }
     }
 
-    func restoreOriginal() async {
+    func restoreOriginal(domains: Set<PlistDomain> = Set(PlistDomain.allCases)) async {
         guard !busy else { return }
         busy = true
         busyTitle = L("Restoring…")
         log = []
         let collector = LineCollector(tag: "springboard")
         let store = PlistStore.shared
+        let targetDomains = PlistDomain.allCases.filter { domains.contains($0) && store.hasBackup($0) }
         let result: Result<Bool, Error> = await Task.detached(priority: .userInitiated) {
             do {
                 var usedFallback = false
-                for domain in PlistDomain.allCases where store.hasBackup(domain) {
+                for domain in targetDomains {
                     if try store.restore(domain, log: { collector.add($0) }) {
                         usedFallback = true
                     }
