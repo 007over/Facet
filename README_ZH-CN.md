@@ -39,7 +39,9 @@
 
 ## 下载
 
-请在 [Releases](https://github.com/huami1314/Facet/releases/latest) 下载 IPA，自签名即可安装，无需 App Group 或配对文件。
+请在 [Releases](https://github.com/huami1314/Facet/releases/latest) 下载 IPA，无需 App Group 或配对文件。
+
+自签名时请确保 App 的 Bundle ID 与描述文件的 App ID 一致（或使用通配描述文件），也可以直接使用 SideStore、AltStore 或 LiveContainer 安装。
 
 ## 鸣谢
 

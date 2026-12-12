@@ -41,6 +41,8 @@ An iOS customization utility for Wallet card artwork, status bar overrides, glob
 
 Download the IPA from [Releases](https://github.com/huami1314/Facet/releases/latest). No App Group or pairing file required.
 
+When self-signing, make sure the app's Bundle ID matches your provisioning profile's App ID (or use a wildcard profile), or install via SideStore, AltStore, or LiveContainer.
+
 ## Credits
 
 - [lostfnm / Simon Münch — hotd0g](https://github.com/lostfnm/hotd0g)
