@@ -1,0 +1,15 @@
+"Clear All App Badges" = "Clear All App Badges";
+"Clears all Home Screen red notification badges." = "Clears all Home Screen red notification badges.";
+"All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear)." = "All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear).";
+"Could not reach the helper service: " = "Could not reach the helper service: ";
+"Could not obtain access: " = "Could not obtain access: ";
+"Read/write failed: " = "Read/write failed: ";
+"applicationState.db not found." = "App badge database not found.";
+"Refresh SpringBoard" = "Refresh SpringBoard";
+"Reload the home screen to apply system changes" = "Reload the home screen to apply system changes";
+"Clear Badges & Respring" = "Clear Badges & Respring";
+"Clears all Home Screen red badges and refreshes SpringBoard." = "Clears all Home Screen red badges and refreshes SpringBoard.";
+"Clears all badges or a single app's badge, then refreshes SpringBoard." = "Clears all badges or a single app's badge, then refreshes SpringBoard.";
+"Leave empty to clear all apps." = "Leave empty to clear all apps.";
+"Clear badge for ${app} and respring" = "Clear badge for ${app} and respring";
+"App" = "App";

@@ -35,7 +35,7 @@ struct SBTweak: Identifiable {
 
 enum SBCatalog {
     static let groups: [String] = [
-        "Dynamic Island", "Lock Screen", "Power", "Status Bar", "Camera", "Developer",
+        "Dynamic Island", "Lock Screen", "Power", "Date & Time", "Status Bar", "Camera", "Developer",
     ]
 
     static let tweaks: [SBTweak] = [
@@ -72,11 +72,12 @@ enum SBCatalog {
         SBTweak(key: "SBHideLowPowerAlerts", domain: .springboard, group: "Power",
                 titleKey: "Hide low power alerts",
                 detailKey: "Hides the low-battery prompts. It does not turn on Low Power Mode."),
-        // Status Bar
-        SBTweak(key: "AppleICUTimeFormatStrings", domain: .globalPreferences, group: "Status Bar",
+        // Date & Time
+        SBTweak(key: "AppleICUTimeFormatStrings", domain: .globalPreferences, group: "Date & Time",
                 titleKey: "Show seconds in system time (HH:mm:ss)",
                 detailKey: "Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying.",
                 onValue: ["1": "HH:mm:ss", "2": "HH:mm:ss"]),
+        // Status Bar
         SBTweak(key: "UIStatusBarShowBuildVersion", domain: .globalPreferences, group: "Status Bar",
                 titleKey: "Show build number in the status bar",
                 detailKey: "Replaces the status-bar clock area with the system build number."),

@@ -1,0 +1,15 @@
+"Clear All App Badges" = "一鍵清除全部紅點角標";
+"Clears all Home Screen red notification badges." = "一鍵清除主畫面所有 App 的紅點角標。";
+"All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear)." = "已清除全部角標，重新整理 SpringBoard 生效（如未變化請強制重新啟動）。";
+"Could not reach the helper service: " = "無法連線輔助服務：";
+"Could not obtain access: " = "無法取得存取權限：";
+"Read/write failed: " = "讀寫失敗：";
+"applicationState.db not found." = "找不到 App 角標資料庫。";
+"Refresh SpringBoard" = "重新整理 SpringBoard";
+"Reload the home screen to apply system changes" = "重新載入主畫面，讓系統修改生效";
+"Clear Badges & Respring" = "清空角標並註銷";
+"Clears all Home Screen red badges and refreshes SpringBoard." = "一鍵清除全部紅點角標並自動重新整理 SpringBoard。";
+"Clears all badges or a single app's badge, then refreshes SpringBoard." = "清除全部或指定單個 App 的紅點角標，並自動重新整理 SpringBoard。";
+"Leave empty to clear all apps." = "留空則清除全部 App。";
+"Clear badge for ${app} and respring" = "清除 ${app} 的紅點角標並註銷";
+"App" = "App";

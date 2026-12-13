@@ -257,7 +257,8 @@
 "Satellite" = "Satellite";
 "Hide Bluetooth" = "Hide Bluetooth";
 "Show seconds in system time (HH:mm:ss)" = "Show seconds in system time (HH:mm:ss)";
-"Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying." = "Display seconds in system time.";
+"Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying." = "Displays seconds in system and app timestamps (does not affect the status bar).";
+"Date & Time" = "Date & Time";
 "Camera" = "Camera";
 "Live histogram" = "Live histogram";
 "Shows a real-time luminance/color histogram in the Camera viewfinder." = "Shows a real-time luminance/color histogram in the Camera viewfinder.";
@@ -290,3 +291,13 @@
 "applicationState.db not found." = "App badge database not found.";
 "Badge updated. Refresh SpringBoard to apply (or force-restart if it doesn't update)." = "Badge updated. Refresh SpringBoard to apply (or force-restart if it doesn't update).";
 "All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear)." = "All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear).";
+"Clears all Home Screen red notification badges." = "Clears all Home Screen red notification badges.";
+"Clear App Badge" = "Clear App Badge";
+"Clears the Home Screen red notification badge for a single app." = "Clears the Home Screen red notification badge for a single app.";
+"App" = "App";
+"Clear badge for ${app}" = "Clear badge for ${app}";
+"Clear Badges & Respring" = "Clear Badges & Respring";
+"Clears all Home Screen red badges and refreshes SpringBoard." = "Clears all Home Screen red badges and refreshes SpringBoard.";
+"Clears all badges or a single app's badge, then refreshes SpringBoard." = "Clears all badges or a single app's badge, then refreshes SpringBoard.";
+"Leave empty to clear all apps." = "Leave empty to clear all apps.";
+"Clear badge for ${app} and respring" = "Clear badge for ${app} and respring";

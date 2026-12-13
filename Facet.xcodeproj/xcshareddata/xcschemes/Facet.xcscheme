@@ -22,6 +22,20 @@
                ReferencedContainer = "container:Facet.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "YES"
+            buildForProfiling = "YES"
+            buildForArchiving = "YES"
+            buildForAnalyzing = "YES">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "62BD7B05E4AB06C4471C0EC7"
+               BuildableName = "FacetWidgets.appex"
+               BlueprintName = "FacetWidgets"
+               ReferencedContainer = "container:Facet.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction

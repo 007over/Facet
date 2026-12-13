@@ -257,7 +257,8 @@
 "Satellite" = "卫星";
 "Hide Bluetooth" = "隐藏蓝牙图标";
 "Show seconds in system time (HH:mm:ss)" = "系统时间显示秒数（HH:mm:ss）";
-"Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying." = "让系统时间显示秒数。";
+"Sets AppleICUTimeFormatStrings so system time displays seconds. Force-restart after applying." = "让系统和 App 内的时间显示秒数（不含状态栏）。";
+"Date & Time" = "日期与时间";
 "Camera" = "相机";
 "Live histogram" = "实时直方图";
 "Shows a real-time luminance/color histogram in the Camera viewfinder." = "在原生相机取景框中显示实时亮度/色彩直方图。";
@@ -290,3 +291,13 @@
 "applicationState.db not found." = "未找到应用角标数据库。";
 "Badge updated. Refresh SpringBoard to apply (or force-restart if it doesn't update)." = "角标已修改，刷新 SpringBoard 生效（如未变化请强制重启）。";
 "All badges cleared. Refresh SpringBoard to apply (or force-restart if they don't clear)." = "已清除全部角标，刷新 SpringBoard 生效（如未变化请强制重启）。";
+"Clears all Home Screen red notification badges." = "一键清除主屏幕所有应用的红点角标。";
+"Clear App Badge" = "清除单个应用红点角标";
+"Clears the Home Screen red notification badge for a single app." = "清除指定应用的桌面红点角标。";
+"App" = "应用";
+"Clear badge for ${app}" = "清除 ${app} 的红点角标";
+"Clear Badges & Respring" = "清空角标并注销";
+"Clears all Home Screen red badges and refreshes SpringBoard." = "一键清除全部红点角标并自动刷新 SpringBoard。";
+"Clears all badges or a single app's badge, then refreshes SpringBoard." = "清除全部或指定单个应用的红点角标，并自动刷新 SpringBoard。";
+"Leave empty to clear all apps." = "留空则清除全部应用。";
+"Clear badge for ${app} and respring" = "清除 ${app} 的红点角标并注销";

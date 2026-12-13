@@ -2,6 +2,14 @@
 
 English | [简体中文](CHANGELOG_ZH-CN.md)
 
+## [0.1.9] - 2026-12-13
+
+### Added
+
+- **Control Center Widgets**: added iOS 18+ Control Center buttons (**Clear Badges & Respring**, **Clear All App Badges**, and **Refresh SpringBoard**).
+- **Shortcuts (App Intents)**: added **Clear Badges & Respring**, **Clear All App Badges**, **Clear App Badge** (pick any single app), and **Refresh SpringBoard** actions.
+- **System Tweaks**: moved **Show seconds in system time (`HH:mm:ss`)** into its own **Date & Time** section and clarified it does not affect the status bar.
+
 ## [0.1.8] - 2026-12-13
 
 ### Added

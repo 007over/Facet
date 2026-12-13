@@ -31,6 +31,15 @@ struct RootView: View {
         .fullScreenCover(isPresented: $model.isRespringing) {
             NeoSpringView()
         }
+        .onAppear {
+            if RespringBridge.consumePending() {
+                model.respring()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .facetTriggerRespring)) { _ in
+            _ = RespringBridge.consumePending()
+            model.respring()
+        }
     }
 }
 

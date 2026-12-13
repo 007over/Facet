@@ -162,12 +162,14 @@ final class BadgeStore {
 
         // 3. Merge friendly names from Home Screen scan (best effort)
         var names: [String: String] = [:]
+        #if !WIDGET_EXTENSION
         if let hsApps = try? IconThemeStore.shared.scanHomeScreenApps() {
             for app in hsApps {
                 names[app.bundleID] = app.displayName
                 knownIDs.insert(app.bundleID)
             }
         }
+        #endif
 
         let items = knownIDs.map { bid -> AppBadgeItem in
             let fallbackName = bid.split(separator: ".").last.map(String.init) ?? bid
@@ -308,6 +310,7 @@ final class BadgeStore {
     }
 }
 
+#if !WIDGET_EXTENSION
 @MainActor
 final class BadgeModel: ObservableObject {
     @Published var items: [AppBadgeItem] = []
@@ -400,3 +403,4 @@ final class BadgeModel: ObservableObject {
         }
     }
 }
+#endif
